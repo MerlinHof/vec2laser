@@ -2,73 +2,71 @@
 
 # Vec2Laser Studio
 
-**A local layout studio for artwork, type, and vector designs.**
+**Design, preview, and run GRBL engraving jobs from a local workspace.**
 
-[Quick start](#quick-start) · [See the workspace](#workspace-tour) · [Controls](#controls) · [Project format](#projects-and-exports)
+[Quick start](#quick-start) · [Job workflow](#job-workflow) · [Compatibility and safety](#compatibility-and-safety)
 
 </div>
 
-![Vec2Laser Studio with the Ridge & Pine example, a mixed JPEG and SVG design on a millimetre artboard](docs/screenshots/01-workspace.webp)
-
-Studio keeps the original Vec2Laser layout: a blue sidebar, round controls, and a large canvas. It adds a separate design workspace for composing and exporting artwork. **Studio does not connect to, move, or fire a laser.** The original experimental controller is unchanged and is not part of this preview.
+![Vec2Laser Studio with an example project combining a JPEG, an SVG, and editable type](docs/screenshots/01-workspace.webp)
 
 ## Quick start
 
-1. [Download the repository ZIP](https://github.com/MerlinHof/vec2laser/archive/refs/heads/main.zip) and unzip it, or clone the repository.
-2. In the repository folder, start a local static server. This command does **not** launch the original machine controller:
+[Download the repository ZIP](https://github.com/MerlinHof/vec2laser/archive/refs/heads/main.zip), unzip it, and from the repository folder run this with **Python 3.9 or newer**:
 
-   ```sh
-   python3 -m http.server 8766 --bind 127.0.0.1
-   ```
+```sh
+python3 backend/server.py --open
+```
 
-3. Open **http://127.0.0.1:8766/studio/**. Choose **Example** for a ready-to-edit project, or **Import artwork** for your own files.
+On Windows use `py backend/server.py --open`. If a tab doesn't open, visit **http://127.0.0.1:8766/**. The launcher serves Studio only on your computer. There is no Python package to install and the server cannot send machine commands.
 
-No package install or Internet connection is needed after downloading the files. Studio works in a modern browser with JavaScript enabled. Desktop gives you the most room to work; the canvas and tools stack on narrower screens.
+Try **Example → Preview job → Use simulator → Run simulation** without connecting anything. The simulator checks the workflow and the streamer, not the physical outcome.
 
-## Workspace tour
+## Job workflow
 
-| Edit text and shapes | Keep track of layers |
+1. **Design:** Import SVG, PNG, JPEG, WebP, GIF, or BMP. Arrange layers, add text and shapes, group, align, and adjust images for the job. The Inspector controls fill, outline, brightness, contrast, inversion, and threshold. Use **Job operation** to choose engraving, scoring, cutting, or skipping a layer.
+2. **Preview:** Generate the toolpath and inspect it in the dialog or directly on the artboard. Blue marks score paths, red marks cut paths, and raster intensity is shown in gray. The view shows generated paths, **not** how a specific material will look after engraving.
+3. **Run:** Start with the simulator. For hardware, use **Connect GRBL**, enter settings verified for your machine and material, generate a fresh preview, and verify the physical setup before starting. The job starts only after explicit confirmation.
+
+| Image adjustments | Generated toolpath |
 | :--- | :--- |
-| ![Text outline controls and a selected title on the canvas](docs/screenshots/02-type-inspector.webp) | ![Dark workspace with a selected SVG and its dimensions](docs/screenshots/03-dark-workspace.webp) |
-| Use solid fill, outline, or both. Set fill and stroke colors and pick a typeface for editable text. | Select from Layers, reorder, lock, hide, duplicate, group, or ungroup. Edit positions and dimensions in millimetres. |
+| ![Contrast slider and raster image in the design workspace](docs/screenshots/02-image-inspector.webp) | ![Actual toolpath, estimated time, warnings, and connection controls](docs/screenshots/03-toolpath.webp) |
 
-| Review the design | Work on a smaller screen |
+| Directly on the artboard | Completed simulator run |
 | :--- | :--- |
-| <img src="docs/screenshots/04-clean-preview.webp" width="700" alt="Clean preview with guides and selection handles hidden"> | <img src="docs/screenshots/05-phone.webp" width="310" alt="Phone layout with the canvas above the editing sidebar"> |
-| Clean preview hides the grid and selection handles. It does not simulate a machine job. | The same project and design tools are available on a narrow screen. |
+| ![Toolpaths drawn over the project artboard](docs/screenshots/04-artboard-preview.webp) | ![Simulator completed a simple job and reported Idle](docs/screenshots/05-simulator.webp) |
 
-### Import → lay out → export
+### Phone layout
 
-- **Import:** Drop one or more SVG, PNG, JPEG, WebP, GIF, or BMP files onto the artboard. SVGs stay vector artwork inside the layout; they are editable as placed objects, not individual paths. For complex SVGs, export a self-contained SVG first. External resources, scripts, and stylesheet rules are not imported.
-- **Lay out:** Drag objects directly on the artboard. Use the handles to resize and rotate. Turn on the 5 mm snap grid for consistent placement or type exact numbers in the Inspector. Shift-select layers to group or align them.
-- **Export:** Download an SVG or transparent PNG of the visible design. Save an editable Studio project if you want to make changes later.
+On narrow screens the artboard stays in view, with a **Tools** button for the editing sheet. Design, preview, and simulation can be used without Web Serial.
 
-## Controls
+<img src="docs/screenshots/06-phone-board.webp" width="225" alt="Phone artboard"> <img src="docs/screenshots/07-phone-tools.webp" width="225" alt="Phone with editing tools open"> <img src="docs/screenshots/08-phone-preview.webp" width="225" alt="Phone toolpath preview dialog">
 
-| Gesture | Result |
+## Compatibility and safety
+
+- Hardware mode requires a desktop browser with Web Serial (such as Chromium-based Chrome or Edge) and a verified GRBL 1.1 laser controller. Studio checks the controller's existing laser mode and power scale without writing firmware settings.
+- Studio uses **positive work X/Y** with the bottom-left artboard origin. It does not configure work zero, home, unlock, measure travel, or detect obstacles. Preview checks artboard bounds, not actual machine clearance. Never use the simulator presets as material or power recommendations.
+- Software cancel requests a feed hold and soft reset, disconnects, and never resumes automatically. It is not a physical emergency stop. Stay at the machine with the enclosure, interlocks, ventilation, and emergency stop available. A browser or USB disconnect can leave machine state unknown.
+- The transport was tested with simulated controller responses, including rejected commands, cancellation, and connection loss. **No physical machine was tested.** This is an experimental hardware release, not a certified controller.
+
+## Design files and controls
+
+**Save project** downloads a `.vec2laser` file with editable layers and embedded artwork. Open it using the file button beside Import. Export supports artwork SVG and transparent PNG; these are not machine jobs. Complex SVGs that cannot be outlined may be raster engraved instead. The editor reports unsupported outline content rather than approximating it silently.
+
+| Action | Shortcut |
 | :--- | :--- |
-| Drag an object, corner, or top handle | Move, resize, or rotate |
-| Shift-click or Ctrl/⌘-click | Add or remove a layer from the selection |
-| Shift while moving or rotating | Constrain movement to one axis or rotate in 15° steps |
-| Alt-drag, Space-drag, or middle-button drag | Pan the board |
-| Mouse wheel or canvas zoom buttons | Zoom; choose **Fit** to reset |
-| Arrow keys on the canvas | Nudge by 1 mm; hold Shift for 10 mm |
-| Ctrl/⌘ + Z, Shift + Ctrl/⌘ + Z | Undo, redo |
-| Ctrl/⌘ + G, Shift + Ctrl/⌘ + G | Group, ungroup |
-| Ctrl/⌘ + D, Delete | Duplicate, delete |
-
-## Projects and exports
-
-**Save project** downloads a `.vec2laser` file with your artwork, text, groups, and layer state. Use the file icon next to **Import artwork** to reopen it. The browser also keeps a local draft when storage is available. Keep a project file for important work; large designs can exceed browser storage limits.
-
-SVG and PNG are **artwork exports**, not machine jobs. SVG exports include visible vector and raster layers; raster sources remain raster. Different systems can substitute fonts when opening SVGs that contain editable text. PNG fixes the rendered appearance.
+| Add to selection | Shift-click or Ctrl/⌘-click |
+| Group / ungroup | Ctrl/⌘ + G / Shift + Ctrl/⌘ + G |
+| Undo / redo | Ctrl/⌘ + Z / Shift + Ctrl/⌘ + Z |
+| Pan / zoom | Space-drag or Alt-drag / mouse wheel |
+| Nudge | Arrow keys on the board, Shift for larger steps |
 
 ## Development
 
-Studio is plain HTML, CSS, and JavaScript. The project and transformation model lives in `studio/model.mjs`, import handling in `studio/io.mjs`, and the interaction layer in `studio/app.mjs`.
-
 ```sh
-node --test studio/model.test.mjs
+node --test studio/*.test.mjs
 ```
 
-See [LICENSE](LICENSE).
+`studio/model.mjs` manages projects and transforms; `studio/job.mjs` builds and previews paths; `studio/machine.mjs` handles validation, connection, and acknowledged streaming. The former Python serial controller and HTTP job endpoints were removed. The local launcher is a static file server.
+
+[License](LICENSE)
