@@ -11,7 +11,7 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const rad=Math.PI/180;
 const stage=$('stage'), artwork=$('art'), selectionLayer=$('selection');
 const store=makeStore();
-const view={zoom:1,dx:0,dy:0,clean:false};
+const view={zoom:1,dx:0,dy:0,clean:false,pan:false};
 let viewPlan=null;
 let selection=new Set(), gesture=null, pendingDialog=null, saveTimer=0, space=false, busy=false;
 const glyph={rect:'▭',ellipse:'◯',line:'╱',text:'T',svg:'◇',image:'▧',group:'▣'};
@@ -19,7 +19,19 @@ function set(el,key,value){if(el.getAttribute(key)!==String(value))el.setAttribu
 function attrs(el,values){for(const [k,v] of Object.entries(values))set(el,k,v);return el;}
 function svg(name,values={},content){const el=document.createElementNS(svgNS,name);attrs(el,values);if(content!==undefined)el.textContent=content;return el;}
 function html(name,content){const el=document.createElement(name);if(content!==undefined)el.textContent=content;return el;}
-function status(msg){$('status').textContent=msg;}
+function status(msg){$('status').textContent=msg;if(document.body.classList.contains('at-home'))$('welcome-status').textContent=msg;}
+function setHome(on){
+  document.body.classList.toggle('at-home',on);
+  $('start-screen').hidden=!on;
+  $('continue-project').hidden=!store.doc.items.length;
+  if(on){setMobileTools(false);$('start-screen').querySelector('[data-action=begin]').focus({preventScroll:true});}
+  else {zoomFit();focusCanvas();}
+}
+function setMobileTools(on){
+  document.body.classList.toggle('mobile-tools',on);
+  $('tools-toggle').setAttribute('aria-expanded',String(on));
+  if(on)$('tools-close').focus({preventScroll:true});
+}
 const selected=()=>store.doc.items.filter(n=>selection.has(n.id)&&!n.hidden);
 const editable=()=>selected().filter(n=>!n.locked);
 const single=()=>selected().length===1?selected()[0]:null;
@@ -92,9 +104,15 @@ function draw(){
   $('zoom').textContent=Math.round(view.zoom*100)+'%';
   $('board-size').textContent=`${w} × ${h} mm`;
   // Reuse rendered nodes during pan, zoom and selection changes.
-  if(renderedDoc!==store.doc||gesture?.kind==='move'||gesture?.kind==='rotate'||gesture?.kind==='scale'){
+  if(renderedDoc!==store.doc||gesture?.kind==='scale'){
     artwork.replaceChildren(...store.doc.items.map(n=>paintNode(n,true,true)).filter(Boolean));
     renderedDoc=store.doc;
+    renderedNodes=new Map(Array.from(artwork.children).filter(el=>el.dataset.id).map(el=>[el.dataset.id,el]));
+  } else if(gesture?.kind==='move'||gesture?.kind==='rotate'){
+    for(const node of gesture.nodes){
+      const el=renderedNodes.get(node.id);
+      if(el)set(el,'transform','matrix('+nodeMatrix(node).join(' ')+')');
+    }
   }
   selectionLayer.replaceChildren();
   if(view.clean||viewPlan?.canvas)return;
@@ -111,7 +129,7 @@ function draw(){
       svg('circle',{cx:b.x,cy:b.top-25*d,r:5*d,'data-handle':'rotate',class:'selection-handle rotation-handle'}));
   }
 }
-let renderedDoc=null;
+let renderedDoc=null, renderedNodes=new Map();
 function setField(id,value){const f=$(id);if(document.activeElement!==f)f.value=value??'';}
 function hex(value,fallback){return /^#[0-9a-f]{6}$/i.test(value??'')?value:fallback;}
 function refresh(){
@@ -189,7 +207,9 @@ function startGesture(event,kind,base={}){
   gesture={kind,start,ids,id:event.pointerId,clientX:event.clientX,clientY:event.clientY,...base};
   if(kind!=='pan'){
     store.begin();
-    gesture.original=store.doc.items.filter(n=>ids.includes(n.id)).map(n=>({...n}));
+    const moving=new Set(ids);
+    gesture.nodes=store.doc.items.filter(n=>moving.has(n.id));
+    gesture.original=gesture.nodes.map(n=>({...n}));
   }
   stage.setPointerCapture(event.pointerId);
 }
@@ -204,7 +224,7 @@ stage.addEventListener('pointerdown',event=>{
   if(busy||gesture||![0,1].includes(event.button))return;
   if(viewPlan){clearJob();$('job-arm').checked=false;draw();}
   event.preventDefault();focusCanvas();
-  if(event.button===1||space||event.altKey||view.clean){
+  if(event.button===1||space||event.altKey||view.clean||view.pan){
     const inverse=stage.getScreenCTM().inverse();
     startGesture(event,'pan',{dx:view.dx,dy:view.dy,pixel:Math.hypot(inverse.a,inverse.b)});return;
   }
@@ -224,7 +244,7 @@ stage.addEventListener('pointermove',event=>{
   if(!gesture||gesture.id!==event.pointerId)return;
   const g=gesture;
   if(g.kind==='pan'){view.dx=g.dx-(event.clientX-g.clientX)*g.pixel;view.dy=g.dy-(event.clientY-g.clientY)*g.pixel;draw();return;}
-  const p=coords(event), nodes=store.doc.items.filter(n=>g.ids.includes(n.id));
+  const p=coords(event), nodes=g.nodes;
   nodes.forEach((node,i)=>Object.assign(node,g.original[i]));
   if(g.kind==='move'){
     let x=p.x-g.start.x,y=p.y-g.start.y;
@@ -332,7 +352,7 @@ async function projectFrom(raw){
   return doc;
 }
 function replaceProject(doc){
-  store.replace(doc);selection.clear();view.clean=false;zoomFit();refresh();persist();
+  store.replace(doc);selection.clear();view.clean=false;view.pan=false;document.body.classList.remove('pan');$('pan-tool').setAttribute('aria-pressed','false');zoomFit();refresh();persist();
 }
 function askReplace(title){
   if(!store.doc.items.length)return Promise.resolve(true);
@@ -385,7 +405,7 @@ async function demo(){
       text('Location','A L P I N E   S E R I E S',212,143,69,5,'#32546a','sans-serif'),
       text('Footer','S T U D I O   E X A M P L E    /    0 1',150,183,91,5.4,'#32546a'));
     doc.items[0].mode='ignore';
-    replaceProject(doc);status('Example loaded · try selecting the title or the mountain mark.');
+    replaceProject(doc);setHome(false);status('Example loaded · try selecting the title or the mountain mark.');
   });
 }
 $('import-file').addEventListener('change',e=>{importFiles(e.target.files);e.target.value='';});
@@ -395,7 +415,7 @@ $('open-file').addEventListener('change',e=>{
     if(file.size>MAX_PROJECT)throw new Error('Project exceeds the 24 MB opening limit.');
     const doc=await projectFrom(await file.text());
     if(!await askReplace('Open a different project?'))return;
-    replaceProject(doc);status('Opened '+doc.name);
+    replaceProject(doc);setHome(false);status('Opened '+doc.name);
   });
 });
 $('workspace').addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('workspace').classList.add('drop');}});
@@ -403,6 +423,15 @@ $('workspace').addEventListener('dragleave',e=>{if(!$('workspace').contains(e.re
 $('workspace').addEventListener('drop',e=>{e.preventDefault();$('workspace').classList.remove('drop');const p=coords(e);importFiles(e.dataTransfer.files,p);});
 const actions={
   import:()=>$('import-file').click(),open:()=>$('open-file').click(),demo,
+  home:()=>setHome(true),continue:()=>setHome(false),
+  begin:async()=>{
+    if(!await askReplace('Start a new design?'))return;
+    replaceProject(blank());setHome(false);status('New design');
+  },
+  pan:()=>{
+    view.pan=!view.pan;document.body.classList.toggle('pan',view.pan);
+    $('pan-tool').setAttribute('aria-pressed',String(view.pan));
+  },
   new:async()=>{if(await askReplace('Start a new project?')){replaceProject(blank());status('New project');}},
   preview:()=>{view.clean=!view.clean;refresh();},
   undo:()=>{if(store.undo()){refresh();persist();status('Undid last change');}},
@@ -421,13 +450,13 @@ document.addEventListener('click',e=>{
   if(!button)return;
   if(busy)return;
   if(button.dataset.action){
-    if(['svg','png'].includes(button.dataset.action))$('export-menu').open=false;
+    if(button.closest('#export-menu'))$('export-menu').open=false;
     actions[button.dataset.action]?.();
   }else if(button.dataset.add)insert(button.dataset.add);
   else if(button.dataset.align)applySelection((d,ids)=>align(d,ids,button.dataset.align),'Aligned selection');
 });
 document.addEventListener('keydown',e=>{
-  if(busy||$('replace').open||e.defaultPrevented)return;
+  if(busy||$('replace').open||$('job-dialog').open||document.body.classList.contains('at-home')||e.defaultPrevented)return;
   const tag=e.target.tagName, typing=['INPUT','TEXTAREA','SELECT'].includes(tag)||e.target.isContentEditable;
   const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
   if(cmd&&key==='s'){e.preventDefault();actions.save();return;}
@@ -454,13 +483,17 @@ window.addEventListener('pagehide',()=>{
 refresh();
 try{
   const raw=localStorage.getItem(STORE);
-  if(raw){busy=true;await (async()=>{try{replaceProject(await projectFrom(raw));status('Restored local draft');}finally{busy=false;}})();}
+  if(raw){busy=true;await (async()=>{try{replaceProject(await projectFrom(raw));status('A local draft is ready to resume.');}finally{busy=false;}})();}
 }catch{status('A previous draft could not be opened. Open a saved project to restore it.');}
+
+setHome(true);
+new ResizeObserver(()=>{if(stage.clientWidth&&stage.clientHeight)draw();}).observe(stage);
 
 const machineBusy=s=>['connecting','starting','running','finishing','stopping'].includes(s.status);
 const machine=createMachine({onState:updateMachine});
 const dialog=$('job-dialog');
 const jobSettings=['job-feed','job-power','job-spacing','job-passes'];
+let planRevision=0;
 function clearJob(){
   viewPlan=null;$('job-overlay').replaceChildren();artwork.removeAttribute('opacity');
 }
@@ -488,17 +521,28 @@ function updateJob(){
   $('job-generate').disabled=running;
   const serial=s.transport==='serial';
   $('job-arm-row').hidden=!serial;
-  $('job-run').textContent=serial?'Run on machine':'Run simulation';
+  $('job-run').textContent=serial?'Start laser job':'Start simulation';
   $('job-run').disabled=!viewPlan||viewPlan.doc!==store.doc||
     !['ready','complete'].includes(s.status)||(serial&&(!$('job-arm').checked||$('job-preset').value!=='custom'));
-  $('job-connect').disabled=!!s.transport||running;
+  $('job-connect').disabled=!!s.transport||running||!navigator.serial;
+  $('job-connect').title=navigator.serial?'':'Laser connection requires a desktop browser with Web Serial';
   $('job-simulate').disabled=!!s.transport||running;
   $('job-disconnect').disabled=!s.transport||running;
   $('job-cancel').disabled=!['starting','running','finishing'].includes(s.status);
   for(const k of [...jobSettings,'job-preset','job-arm'])$(k).disabled=running;
   $('job-close').disabled=running;
+  $('job-next').textContent=running?''
+    : !s.transport?'New here? Use the simulator. It won’t move or fire a laser.'
+    : !viewPlan?'Generate a fresh toolpath after changing job settings.'
+    : serial && $('job-preset').value!=='custom'?'Enter your verified settings before starting a laser job.'
+    : serial && !$('job-arm').checked?'Confirm the physical setup to enable Start laser job.'
+    : s.transport==='simulator'?'Start simulation when you’re ready.': '';
 }
+let lastMachineStatus,lastMachineProgress=0;
 function updateMachine(s){
+  const now=performance.now();
+  if(s.status==='running'&&lastMachineStatus===s.status&&now-lastMachineProgress<45)return;
+  lastMachineStatus=s.status;lastMachineProgress=now;
   const live=s.transport==='serial', desc=s.controller?.state;
   $('machine-pill').textContent=s.transport?'● '+(live?'GRBL':'Simulator')+(desc?' · '+desc:''):'● Disconnected';
   const wp=s.controller?.workPosition;
@@ -523,23 +567,27 @@ async function generatePlan(){
   if(machineBusy(machine.state)||busy)return;
   $('job-arm').checked=false;
   clearJob();
-  const doc=store.doc,options=readPlanSettings();
+  const doc=store.doc,options=readPlanSettings(),revision=++planRevision;
   $('job-notice').textContent='Preparing toolpaths…';$('job-generate').disabled=true;
   busy=true;
   try{
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     const plan=await planJob(doc,options);
+    if(revision!==planRevision||doc!==store.doc)return;
     viewPlan={...plan,doc,options,canvas:false};
     $('job-notice').textContent='Prepared paths. Blue = score, red = cut, gray = engraving. The estimate excludes acceleration and controller delays.';
-  }catch(error){$('job-notice').textContent=messageFor(error);}
+  }catch(error){if(revision===planRevision)$('job-notice').textContent=messageFor(error);}
   finally{busy=false;renderJobPreview();}
 }
 function invalidateJob(){
+  planRevision++;
   $('job-arm').checked=false;clearJob();draw();renderJobPreview();
   $('job-notice').textContent='Settings changed. Generate a new toolpath to run.';
 }
 $('prepare-open').addEventListener('click',()=>{
   if(gesture)stopGesture(false);
+  if(busy)return;
+  if(!store.doc.items.length){status('Add artwork before preparing a job.');$('canvas-hint').querySelector('button').focus();return;}
   if(!dialog.open)dialog.showModal();
   renderJobPreview();
   if(!viewPlan&&store.doc.items.length)generatePlan();
@@ -569,11 +617,8 @@ $('job-run').addEventListener('click',machineAction(async()=>{
   const {doc,options,gcode}=viewPlan;
   await machine.run(gcode,{maxPower:options.maxS,maxFeed:options.feed,width:doc.width,height:doc.height});
 }));
-$('tools-toggle').addEventListener('click',()=>{
-  const on=document.body.classList.toggle('mobile-tools');
-  $('tools-toggle').setAttribute('aria-expanded',String(on));
-  $('tools-toggle').setAttribute('aria-label',on?'Hide editing tools':'Show editing tools');
-});
+$('tools-toggle').addEventListener('click',()=>setMobileTools(!document.body.classList.contains('mobile-tools')));
+$('tools-close').addEventListener('click',()=>{setMobileTools(false);$('tools-toggle').focus();});
 $('operation').addEventListener('change',()=>{
   const n=single();if(n&&!n.locked)commit(d=>{d.items.find(i=>i.id===n.id).mode=$('operation').value;});
 });

@@ -2,71 +2,74 @@
 
 # Vec2Laser Studio
 
-**Design, preview, and run GRBL engraving jobs from a local workspace.**
+**Make your mark.** A local workspace for designing and previewing laser projects.
 
-[Quick start](#quick-start) · [Job workflow](#job-workflow) · [Compatibility and safety](#compatibility-and-safety)
+[Start here](#start-here) · [Your first project](#your-first-project) · [Machine compatibility](#machine-compatibility)
 
 </div>
 
-![Vec2Laser Studio with an example project combining a JPEG, an SVG, and editable type](docs/screenshots/01-workspace.webp)
+![Vec2Laser Studio welcome screen with a workshop illustration and a Start designing button](docs/images/studio-welcome.webp)
 
-## Quick start
+## Start here
 
-[Download the repository ZIP](https://github.com/MerlinHof/vec2laser/archive/refs/heads/main.zip), unzip it, and from the repository folder run this with **Python 3.9 or newer**:
+**Desktop app (preview builds):** Check [Releases](https://github.com/MerlinHof/vec2laser/releases) for a published installer. Test builds are available as artifacts from successful [Desktop packages](https://github.com/MerlinHof/vec2laser/actions/workflows/desktop.yml) runs (GitHub sign-in required). No Python or browser setup is needed in the desktop app.
+
+| Platform | Package |
+| --- | --- |
+| macOS | DMG for Apple Silicon or Intel |
+| Windows | x64 EXE installer |
+| Linux | x64 Debian package (.deb) |
+
+Test builds aren't signed for public distribution or notarized. If your system blocks one, use the local browser version instead of disabling security protections.
+
+<details>
+<summary><strong>Run the local browser version</strong></summary>
+
+[Download and unzip the source](https://github.com/MerlinHof/vec2laser/archive/refs/heads/main.zip). In the unzipped folder, run with Python 3.9 or later:
 
 ```sh
 python3 backend/server.py --open
 ```
 
-On Windows use `py backend/server.py --open`. If a tab doesn't open, visit **http://127.0.0.1:8766/**. The launcher serves Studio only on your computer. There is no Python package to install and the server cannot send machine commands.
+On Windows use `py backend/server.py --open`. If the browser doesn't open, visit [127.0.0.1:8766](http://127.0.0.1:8766). The launcher only serves files on your own computer; it cannot send commands to your machine.
 
-Try **Example → Preview job → Use simulator → Run simulation** without connecting anything. The simulator checks the workflow and the streamer, not the physical outcome.
+</details>
 
-## Job workflow
+## Your first project
 
-1. **Design:** Import SVG, PNG, JPEG, WebP, GIF, or BMP. Arrange layers, add text and shapes, group, align, and adjust images for the job. The Inspector controls fill, outline, brightness, contrast, inversion, and threshold. Use **Job operation** to choose engraving, scoring, cutting, or skipping a layer.
-2. **Preview:** Generate the toolpath and inspect it in the dialog or directly on the artboard. Blue marks score paths, red marks cut paths, and raster intensity is shown in gray. The view shows generated paths, **not** how a specific material will look after engraving.
-3. **Run:** Start with the simulator. For hardware, use **Connect GRBL**, enter settings verified for your machine and material, generate a fresh preview, and verify the physical setup before starting. The job starts only after explicit confirmation.
+1. **Start designing.** Drop in an SVG or image, or add text straight from the empty board. **Try the sample project** opens the Ridge & Pine example with no setup.
+2. **Prepare & start.** Check the generated toolpath before choosing whether to simulate or connect. Blue means score, red means cut, gray means engrave. This is the actual planned path, not a prediction of the finish on your material.
+3. **Use simulator → Start simulation.** No machine will move or fire. The simulator tests the workflow, not the physical result.
 
-| Image adjustments | Generated toolpath |
-| :--- | :--- |
-| ![Contrast slider and raster image in the design workspace](docs/screenshots/02-image-inspector.webp) | ![Actual toolpath, estimated time, warnings, and connection controls](docs/screenshots/03-toolpath.webp) |
+![The sample project in the editing workspace](docs/images/studio-workbench.webp)
 
-| Directly on the artboard | Completed simulator run |
-| :--- | :--- |
-| ![Toolpaths drawn over the project artboard](docs/screenshots/04-artboard-preview.webp) | ![Simulator completed a simple job and reported Idle](docs/screenshots/05-simulator.webp) |
+![Review screen with the generated toolpath and Start simulation control](docs/images/studio-review.webp)
 
-### Phone layout
+### When you want more control
 
-On narrow screens the artboard stays in view, with a **Tools** button for the editing sheet. Design, preview, and simulation can be used without Web Serial.
+- **Design:** Import SVG, PNG, JPEG, WebP, GIF or BMP. Arrange, group, rotate, resize, and align layers. Select an image to adjust contrast, brightness, threshold or inversion. Select text or a shape to set fill and outline.
+- **Prepare:** Set each layer to engrave, score, cut, or skip. Review estimated path time and warnings, or show the toolpath over the board. Adjust feed, output, raster pitch and passes under Advanced settings.
+- **Save:** Use **File → Save project** for editable `.vec2laser` files, or export SVG and PNG artwork. **Resume draft** restores the local draft on the same browser or app. Save a project file to back it up or move it to another device.
 
-<img src="docs/screenshots/06-phone-board.webp" width="225" alt="Phone artboard"> <img src="docs/screenshots/07-phone-tools.webp" width="225" alt="Phone with editing tools open"> <img src="docs/screenshots/08-phone-preview.webp" width="225" alt="Phone toolpath preview dialog">
+On a phone, use **Design tools** to open the inspector and **Pan** to move around the board. Editing, previewing and simulation work without a hardware connection.
 
-## Compatibility and safety
+<img src="docs/images/studio-phone-welcome.webp" width="220" alt="Start screen on a phone"> <img src="docs/images/studio-phone-editor.webp" width="220" alt="Touch editing with the Design tools sheet open">
 
-- Hardware mode requires a desktop browser with Web Serial (such as Chromium-based Chrome or Edge) and a verified GRBL 1.1 laser controller. Studio checks the controller's existing laser mode and power scale without writing firmware settings.
-- Studio uses **positive work X/Y** with the bottom-left artboard origin. It does not configure work zero, home, unlock, measure travel, or detect obstacles. Preview checks artboard bounds, not actual machine clearance. Never use the simulator presets as material or power recommendations.
-- Software cancel requests a feed hold and soft reset, disconnects, and never resumes automatically. It is not a physical emergency stop. Stay at the machine with the enclosure, interlocks, ventilation, and emergency stop available. A browser or USB disconnect can leave machine state unknown.
-- The transport was tested with simulated controller responses, including rejected commands, cancellation, and connection loss. **No physical machine was tested.** This is an experimental hardware release, not a certified controller.
+## Machine compatibility
 
-## Design files and controls
-
-**Save project** downloads a `.vec2laser` file with editable layers and embedded artwork. Open it using the file button beside Import. Export supports artwork SVG and transparent PNG; these are not machine jobs. Complex SVGs that cannot be outlined may be raster engraved instead. The editor reports unsupported outline content rather than approximating it silently.
-
-| Action | Shortcut |
-| :--- | :--- |
-| Add to selection | Shift-click or Ctrl/⌘-click |
-| Group / ungroup | Ctrl/⌘ + G / Shift + Ctrl/⌘ + G |
-| Undo / redo | Ctrl/⌘ + Z / Shift + Ctrl/⌘ + Z |
-| Pan / zoom | Space-drag or Alt-drag / mouse wheel |
-| Nudge | Arrow keys on the board, Shift for larger steps |
+- Hardware mode is for verified **GRBL 1.1 laser controllers** using Web Serial in the desktop app or a supported desktop browser such as Chrome or Edge. It checks existing controller settings; it does not change firmware settings.
+- Studio uses positive work X/Y from a bottom-left origin. It does not configure work zero, home, unlock, measure travel, or detect obstacles. Preview presets are **not** material recommendations.
+- Stay at the machine with the enclosure, interlocks, ventilation and physical emergency stop available. Software cancel is not an emergency stop; after a disconnect, machine state can be unknown.
+- The controller workflow was tested with simulated responses, not a physical laser. Treat hardware operation as experimental.
 
 ## Development
 
 ```sh
-node --test studio/*.test.mjs
+npm ci
+npm test
+npm start
 ```
 
-`studio/model.mjs` manages projects and transforms; `studio/job.mjs` builds and previews paths; `studio/machine.mjs` handles validation, connection, and acknowledged streaming. The former Python serial controller and HTTP job endpoints were removed. The local launcher is a static file server.
+`npm run dist` makes the package for the host OS. The GitHub Actions matrix builds and smoke-tests each target and attaches installers to a draft release when a matching version tag is pushed. Browser launch instructions are above.
 
 [License](LICENSE)

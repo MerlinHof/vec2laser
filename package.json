@@ -1,0 +1,71 @@
+{
+  "name": "vec2laser-studio",
+  "productName": "Vec2Laser Studio",
+  "version": "0.2.0",
+  "description": "A local design and preview workspace for laser engraving",
+  "author": "Merlin Hof",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test studio/*.test.mjs desktop/*.test.cjs",
+    "smoke:desktop": "electron . --desktop-smoke",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "de.merlinhof.vec2laser",
+    "artifactName": "Vec2Laser-Studio-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/assets"
+    },
+    "files": [
+      "studio/**/*",
+      "!studio/**/*.test.mjs",
+      "frontend/assets/**/*",
+      "desktop/*.cjs",
+      "!desktop/*.test.cjs",
+      "desktop/assets/icon.png",
+      "package.json",
+      "LICENSE"
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.graphics-design",
+      "icon": "desktop/assets/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/assets/icon.png"
+    },
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "category": "Graphics",
+      "icon": "desktop/assets/icon.png",
+      "maintainer": "Vec2Laser Studio <MerlinHof@users.noreply.github.com>"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
+  },
+  "homepage": "https://github.com/MerlinHof/vec2laser",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MerlinHof/vec2laser.git"
+  }
+}

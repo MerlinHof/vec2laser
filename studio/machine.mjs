@@ -120,12 +120,13 @@ function webSerialTransport(port,serial){
 }
 
 function simulatorTransport(){
-  let onData,closed=false,runningUntil=0;
+  let onData,closed=false,runningUntil=0,writes=0;
   return {
     start(callback){onData=callback;},
     async write(data){
       if(closed)throw new Error('Simulator disconnected.');
-      await delay(4);
+      // Keep large dry runs quick while periodically yielding for the Cancel control.
+      if(++writes%64===0)await delay(0);
       if(closed)return;
       if(data==='?')onData('<'+(Date.now()<runningUntil?'Run':'Idle')+'|WPos:0.000,0.000,0.000>\r\n');
       else if(data==='$I\n')onData('[VER:1.1h.simulator]\r\nok\r\n');

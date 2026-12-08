@@ -145,7 +145,14 @@ function vectorSVG(n,m){
   }
   return result;
 }
-function box(points){return {minX:Math.min(...points.map(q=>q.x)),minY:Math.min(...points.map(q=>q.y)),maxX:Math.max(...points.map(q=>q.x)),maxY:Math.max(...points.map(q=>q.y))};}
+function box(points){
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const {x,y} of points){
+    minX=Math.min(minX,x); minY=Math.min(minY,y);
+    maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
+  }
+  return {minX,minY,maxX,maxY};
+}
 function decode(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Artwork could not be decoded.'));im.src=src;});}
 async function scan(node,m,spacing,power,bounds,append,budget){
   const stroke=node.appearance==='fill'&&node.type!=='line'?0:(node.strokeWidth??.7)/2;
@@ -183,6 +190,8 @@ async function scan(node,m,spacing,power,bounds,append,budget){
     if((node.appearance!=='fill'||node.type==='line')&&node.stroke!=='none'){paint.strokeStyle=node.stroke;paint.stroke();}
   }
   const data=paint.getImageData(0,0,w,h).data;
+  const {contrast=0,brightness=0,invert=false,threshold=0}=node.raster??{};
+  const factor=1+contrast/100,offset=.5+brightness/100;
   for(let row=0;row<h;row++){
     const yy=b.minY+(row+.5)/sy,reverse=row%2===1;
     let start=0,old=0;
@@ -191,11 +200,10 @@ async function scan(node,m,spacing,power,bounds,append,budget){
       let tone=0;
       if(i<w){
         let lum=(.2126*data[index]+.7152*data[index+1]+.0722*data[index+2])/255;
-        const r=node.raster??{};
-        lum=(lum-.5)*(1+(r.contrast??0)/100)+.5+(r.brightness??0)/100;
-        if(r.invert)lum=1-lum;
+        lum=(lum-.5)*factor+offset;
+        if(invert)lum=1-lum;
         lum=Math.max(0,Math.min(1,lum));
-        if(r.threshold>0)lum=lum*255>=r.threshold?1:0;
+        if(threshold>0)lum=lum*255>=threshold?1:0;
         tone=(1-lum)*data[index+3]/255;
       }
       const current=Math.round(Math.round(tone*15)*power/15);

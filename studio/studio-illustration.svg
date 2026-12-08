@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="533" viewBox="0 0 640 533">
+ <defs>
+  <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#859a92" stroke-opacity=".22"/></pattern>
+  <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#f9d59b"/><stop offset="1" stop-color="#d49b5e"/></linearGradient>
+  <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#ff7450" stop-opacity=".05"/><stop offset="1" stop-color="#ffb277"/></linearGradient>
+ </defs>
+ <rect x="1" y="1" width="638" height="531" rx="26" fill="#192c28" stroke="#587467"/>
+ <rect width="622" height="516" x="9" y="9" rx="20" fill="url(#grid)"/>
+ <g fill="none" stroke="#779e8f" stroke-opacity=".57"><path d="M40 104V46h63M536 46h64v58M40 429v58h63M536 487h64v-58"/><path d="M40 455h560M320 45v442" stroke-dasharray="4 10" opacity=".5"/></g>
+ <g transform="translate(107 190) skewX(-17)">
+  <rect x="10" y="20" width="438" height="245" rx="20" fill="#0d1b18"/>
+  <rect width="438" height="245" rx="20" fill="url(#wood)" stroke="#ffdda5" stroke-width="2"/>
+  <g fill="none" stroke="#8c5632" opacity=".23">
+   <path d="M14 30q55-12 104-1t92 0t184 4M19 219q71-30 139-21t120 1t127-10M22 229q65-21 117-18t140 4t131-8M58 13q53 9 89 6t80-1M237 40q95-18 169 4"/>
+  </g>
+  <g fill="none" stroke="#4a2d24" stroke-width="2">
+   <ellipse cx="221" cy="111" rx="119" ry="78"/><ellipse cx="221" cy="111" rx="112" ry="72"/>
+   <path d="M122 126l41-42 30 28 35-49 61 63 17-17 19 17M204 97l22-8 19 16M168 151h105M187 158h66"/>
+   <circle cx="266" cy="73" r="9"/>
+  </g>
+  <path d="M111 126h219" fill="none" stroke="#ca7052" stroke-width="2" stroke-dasharray="4 5"/>
+ </g>
+ <path d="M337 121h24l39 198h-95z" fill="url(#beam)" opacity=".55"/>
+ <path d="M349 128v191" stroke="#ffc794" stroke-width="2" stroke-dasharray="5 6"/>
+ <path d="M335 318h28m-14-14v28" stroke="#fff1cd" stroke-width="2"/>
+ <g><path d="M282 56h134v27H282z" fill="#849d8e"/><path d="M319 82h61v32l-16 20h-29l-16-20z" fill="#b5c6a9"/><path d="M333 90h33v9h-33z" fill="#263e35"/></g>
+ <g fill="#a2bcab" font-family="monospace" font-size="12" letter-spacing="2"><text x="54" y="76">TOOLPATH STUDY</text><text x="470" y="479">LOCAL / 001</text></g>
+</svg>

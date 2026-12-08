@@ -8,3 +8,6 @@ Icon?
 .env.local
 
 backend/tmp/
+
+node_modules/
+dist/

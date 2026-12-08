@@ -1,0 +1,100 @@
+name: Desktop packages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Bundle · ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: 'Windows x64', runner: windows-2025, arch: x64, file: '*.exe' }
+          - { label: 'macOS Apple Silicon', runner: macos-15, arch: arm64, file: '*.dmg' }
+          - { label: 'macOS Intel', runner: macos-15-intel, arch: x64, file: '*.dmg' }
+          - { label: 'Linux x64', runner: ubuntu-24.04, arch: x64, file: '*.deb' }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist -- --${{ matrix.arch }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Smoke test packaged Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = Get-ChildItem dist -Recurse -Filter 'Vec2Laser Studio.exe' | Select-Object -First 1
+          if (!$bin) { throw 'Packaged executable not found' }
+          $process = Start-Process -FilePath $bin.FullName -ArgumentList '--desktop-smoke' -PassThru
+          if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Desktop smoke timed out' }
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+      - name: Smoke test packaged macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bin="$(find dist -type f -path '*/Contents/MacOS/Vec2Laser Studio' -print -quit)"
+          test -n "$bin"
+          "$bin" --desktop-smoke
+      - name: Smoke test packaged Linux app
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth
+          bin="$(find dist -type f -path '*/linux-unpacked/vec2laser-studio' -print -quit)"
+          test -n "$bin"
+          xvfb-run -a "$bin" --desktop-smoke
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Vec2Laser-Studio-${{ runner.os }}-${{ matrix.arch }}
+          path: dist/${{ matrix.file }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Attach installers to draft release
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: Vec2Laser-Studio-*
+          path: release
+          merge-multiple: true
+      - name: Verify the tag and draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_TAG: ${{ github.ref_name }}
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          test "$VERSION_TAG" = "$expected"
+          test "$(find release -type f | wc -l)" -eq 4
+          (cd release && sha256sum -- * > SHA256SUMS.txt)
+          if gh release view "$VERSION_TAG" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/existing-release" 2>/dev/null; then
+            test "$(cat "$RUNNER_TEMP/existing-release")" = true
+            gh release upload "$VERSION_TAG" release/* --clobber
+          else
+            gh release create "$VERSION_TAG" release/* --draft --verify-tag --generate-notes --title "Vec2Laser Studio ${VERSION_TAG#v}"
+          fi
