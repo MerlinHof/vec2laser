@@ -125,6 +125,10 @@
     </header>
     <div class="bench-layout">
      <div class="bench-main">
+      <section id="demo-guide" class="demo-guide" aria-labelledby="demo-guide-title" hidden>
+        <div><p class="eyebrow" id="demo-guide-step">QUICK TOUR</p><h2 id="demo-guide-title">Try a laser job without a laser</h2><p id="demo-guide-note">Use a ready-made design to see what the app does. Nothing connects to a machine.</p></div>
+        <button id="demo-guide-next" class="primary" type="button">Load sample design</button>
+      </section>
       <div class="bench-project">
        <div><p class="eyebrow">CURRENT PROJECT</p><h2 id="bench-project-name"></h2><p id="bench-project-meta"></p></div>
        <div class="bench-files">
@@ -166,7 +170,7 @@
         <hr>
         <div class="eyebrow">02 / MACHINE PROFILE</div><h3>Connection</h3>
         <div class="row-buttons"><button id="job-simulate" type="button">Use simulator</button><button id="job-connect" type="button">Connect laser</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
-        <p id="demo-notice" class="job-help" hidden>Online demo only. To connect a laser, use the installed app or local browser version.</p>
+        <p id="demo-notice" class="job-help" hidden>The online demo can only simulate jobs. The desktop app can connect over USB.</p>
         <p id="job-machine-state" role="status">Disconnected</p>
         <section id="machine-profile" class="machine-profile" aria-label="Controller profile" hidden>
           <div class="eyebrow">READ FROM CONTROLLER</div>

@@ -389,7 +389,7 @@ function askReplace(title){
 }
 async function runBusy(fn){
   if(busy)return;
-  busy=true;
+  busy=true;if(benchReady)updateJob();
   try{await fn();}catch(e){status(messageFor(e));}
   finally{busy=false;if(benchReady)updateJob();}
 }
@@ -537,6 +537,7 @@ for(const [id,key,divisor] of [['corner-radius','rx',1],['corner-smoothing','cor
 const machineBusy=s=>['connecting','starting','running','finishing','stopping'].includes(s.status);
 const machine=createMachine({onState:updateMachine,...(DEMO?{serial:null}:{})});
 if(DEMO){
+  $('demo-guide').hidden=false;
   $('mode-label').hidden=false;
   $('job-connect').hidden=true;$('demo-notice').hidden=false;
 }
@@ -563,8 +564,51 @@ function paintPaths(target,plan,doc){
     'stroke-opacity':g.raster?Math.max(.09,g.bucket/15):.95,
     'stroke-width':g.raster?plan.options.spacing*.94:.38,'stroke-linecap':'round','stroke-linejoin':'round'}));
 }
+function demoStep(){
+  const s=machine.state;
+  if(!store.doc.items.length)return {
+    step:'01 / ADD ARTWORK',title:'Try a laser job without a laser',
+    note:'Start with a ready-made design. Nothing connects to a machine.',
+    action:'Load sample design',run:demo
+  };
+  if(!viewPlan||viewPlan.doc!==store.doc)return {
+    step:'02 / PREVIEW',title:'See where the laser would move',
+    note:'Turn the artwork into a toolpath. This only draws a preview.',
+    action:'Generate preview',run:generatePlan
+  };
+  if(s.status==='complete')return {
+    step:'DONE / TRY AN EDIT',title:'Your simulation is complete',
+    note:'No machine was used. Edit the artwork in Design Studio and come back to preview your changes.',
+    action:'Open Design Studio',run:()=>changeWorkspace(false)
+  };
+  return {
+    step:'03 / SIMULATE',title:'Try running the job on screen',
+    note:'Watch the simulated job progress. No equipment will move or fire.',
+    action:'Start simulation',run:async()=>{
+      if(!machine.state.transport)await machine.connectSimulator();
+      $('job-run').click();
+    }
+  };
+}
+function updateDemoGuide(running){
+  if(!DEMO)return;
+  const next=demoStep(),button=$('demo-guide-next');
+  const show=(id,value)=>{const node=$(id);if(node.textContent!==value)node.textContent=value;};
+  show('demo-guide-step',next.step);
+  show('demo-guide-title',next.title);
+  show('demo-guide-note',next.note);
+  show('demo-guide-next',busy?'Working…':running?'Simulating…':next.action);
+  button.disabled=running||busy;
+}
+$('demo-guide-next').addEventListener('click',async()=>{
+  if(!DEMO||busy||machineBusy(machine.state))return;
+  try{await demoStep().run();}
+  catch(error){status(messageFor(error));}
+  finally{updateJob();}
+});
 function updateJob(){
   const s=machine.state, running=machineBusy(s);
+  updateDemoGuide(running);
   const noArt=!store.doc.items.length;
   $('job-show-canvas').disabled=!viewPlan||running||busy;
   $('job-generate').disabled=running||busy||noArt;
