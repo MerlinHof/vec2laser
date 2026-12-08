@@ -12,7 +12,7 @@
 
 ## Start here
 
-**Desktop app (preview builds):** Check [Releases](https://github.com/MerlinHof/vec2laser/releases) for a published installer. Test builds are available as artifacts from successful [Desktop packages](https://github.com/MerlinHof/vec2laser/actions/workflows/desktop.yml) runs (GitHub sign-in required). No Python or browser setup is needed in the desktop app.
+**Desktop installers (full app):** Check [Releases](https://github.com/MerlinHof/vec2laser/releases) for a published installer. Test builds are available as artifacts from successful [Desktop packages](https://github.com/MerlinHof/vec2laser/actions/workflows/desktop.yml) runs (GitHub sign-in required). No Python or browser setup is needed in the desktop app.
 
 | Platform | Package |
 | --- | --- |
@@ -20,7 +20,9 @@
 | Windows | x64 EXE installer |
 | Linux | x64 Debian package (.deb) |
 
-Test builds aren't signed for public distribution or notarized. If your system blocks one, use the local browser version instead of disabling security protections.
+The desktop installers contain the full app, including USB controller support. The Mac and Windows packages are not signed for public distribution or notarized. If your system blocks one, use the local browser version instead of disabling security protections.
+
+**Online demo:** The GitHub Pages build is simulator-only. It has the editor, sample projects, import/export, and toolpath preview, but contains no hardware transport. See the [demo workflow](https://github.com/MerlinHof/vec2laser/actions/workflows/pages.yml) for deployment status.
 
 <details>
 <summary><strong>Run the local browser version</strong></summary>
@@ -69,6 +71,8 @@ On a phone, use **Design tools** to open the inspector and **Pan** to move aroun
 ## Machine compatibility
 
 - Hardware mode is for verified **GRBL 1.1 laser controllers** using Web Serial in the desktop app or a supported desktop browser such as Chrome or Edge. It checks existing controller settings; it does not change firmware settings.
+- When a GRBL controller connects, Studio shows the firmware, configured travel and axis speed limits, max output, and homing/soft-limit status when reported. **Apply reported travel to artboard** copies X/Y travel into the design without moving any artwork. It does not configure the controller or establish physical clearance.
+- Direct Bluetooth and Wi-Fi motion control are not implemented. A model having a wireless vendor app does not by itself establish GRBL compatibility.
 - Studio uses positive work X/Y from a bottom-left origin. It does not configure work zero, home, unlock, measure travel, or detect obstacles. Preview presets are **not** material recommendations.
 - Stay at the machine with the enclosure, interlocks, ventilation and physical emergency stop available. Software cancel is not an emergency stop; after a disconnect, machine state can be unknown.
 - The controller workflow was tested with simulated responses, not a physical laser. Treat hardware operation as experimental.

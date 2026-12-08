@@ -225,20 +225,41 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
     },signal);
   }
   async function identity(session,signal){
-    let version='';
+    let version='',firmwareInfo=null;
     await acknowledged(session,'$I',signal,line=>{
-      const match=/^\[VER:(1\.1[a-z0-9.]*)[:\]]/i.exec(line);
-      if(match)version=match[1];
+      const match=/^\[VER:(1\.1[a-z0-9.]{0,40})(?::([^\]]*))?\]$/i.exec(line);
+      if(!match)return;
+      version=match[1];
+      const info=match[2]?.trim();
+      firmwareInfo=info&&/^[ -~]{1,120}$/.test(info)?info:null;
     });
     if(!version)throw new Error('This program requires a positively identified GRBL 1.1 controller.');
-    const config={};
+    const config=new Map(), seen=new Set();
     await acknowledged(session,'$$',signal,line=>{
-      const match=/^\$(30|31|32)=(\d+(?:\.\d+)?)$/.exec(line);
-      if(match)config[match[1]]=Number(match[2]);
+      const match=/^\$(20|22|30|31|32|110|111|130|131)=(.*)$/.exec(line);
+      if(!match)return;
+      const [,key,raw]=match;
+      const value=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;
+      config.set(key,seen.has(key)?NaN:value);
+      seen.add(key);
     });
-    if(config[32]!==1||!Number.isFinite(config[30])||config[30]<=0||config[31]!==0)
+    const bounded=(key,max)=>{
+      const value=config.get(key);
+      return Number.isFinite(value)&&value>0&&value<=max?value:null;
+    };
+    const flag=key=>{
+      const value=config.get(key);
+      return value===1?true:value===0?false:null;
+    };
+    const maxPower=bounded('30',1000000);
+    if(config.get('32')!==1||maxPower===null||config.get('31')!==0)
       throw new Error('The controller must already report laser mode ($32=1), a positive $30, and $31=0. Studio does not change settings.');
-    return {version,maxPower:config[30],minPower:config[31],laserMode:true};
+    // These are firmware configuration values, not verified machine dimensions
+    // or a guarantee of available travel from the operator's work origin.
+    return {version,firmwareInfo,maxPower,minPower:0,laserMode:true,
+      travelX:bounded('130',100000),travelY:bounded('131',100000),
+      maxFeedX:bounded('110',100000),maxFeedY:bounded('111',100000),
+      homingEnabled:flag('22'),softLimitsEnabled:flag('20')};
   }
   function begin(kind){const token=new AbortController();token.kind=kind;operation=token;return token;}
   function end(token){if(operation===token)operation=null;}

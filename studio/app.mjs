@@ -1,3 +1,4 @@
+import {DEMO} from './demo-config.mjs';
 import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,moveLayer,align,nodeMatrix,selectionBounds} from './model.mjs';
 import {roundedRectPath} from './vector.mjs';
 import {createVectorEditor,inlineVectorSource} from './vector-editor.mjs';
@@ -7,7 +8,7 @@ import {importArtwork,downloadFile,validateArtworkSource} from './io.mjs';
 
 const $=id=>document.getElementById(id);
 const svgNS='http://www.w3.org/2000/svg';
-const STORE='vec2laser.studio.project.1';
+const STORE=DEMO?'vec2laser.demo.project.1':'vec2laser.studio.project.1';
 const MAX_PROJECT=24_000_000;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const rad=Math.PI/180;
@@ -531,7 +532,11 @@ for(const [id,key,divisor] of [['corner-radius','rx',1],['corner-smoothing','cor
   });
 }
 const machineBusy=s=>['connecting','starting','running','finishing','stopping'].includes(s.status);
-const machine=createMachine({onState:updateMachine});
+const machine=createMachine({onState:updateMachine,...(DEMO?{serial:null}:{})});
+if(DEMO){
+  $('mode-label').textContent='ONLINE DEMO · SIMULATOR ONLY';
+  $('job-connect').hidden=true;$('demo-notice').hidden=false;
+}
 const dialog=$('job-dialog');
 const jobSettings=['job-feed','job-power','job-spacing','job-passes'];
 let planRevision=0;
@@ -565,7 +570,8 @@ function updateJob(){
   $('job-run').textContent=serial?'Start laser job':'Start simulation';
   $('job-run').disabled=!viewPlan||viewPlan.doc!==store.doc||
     !['ready','complete'].includes(s.status)||(serial&&(!$('job-arm').checked||$('job-preset').value!=='custom'));
-  $('job-connect').disabled=!!s.transport||running||!navigator.serial;
+  $('adopt-travel').disabled=running;
+  $('job-connect').disabled=DEMO||!!s.transport||running||!navigator.serial;
   $('job-connect').title=navigator.serial?'':'Laser connection requires a desktop browser with Web Serial';
   $('job-simulate').disabled=!!s.transport||running;
   $('job-disconnect').disabled=!s.transport||running;
@@ -573,18 +579,44 @@ function updateJob(){
   for(const k of [...jobSettings,'job-preset','job-arm'])$(k).disabled=running;
   $('job-close').disabled=running;
   $('job-next').textContent=running?''
-    : !s.transport?'New here? Use the simulator. It won’t move or fire a laser.'
+    : !s.transport?(DEMO?'Use the simulator to try your job.':'New here? Use the simulator. It won’t move or fire a laser.')
     : !viewPlan?'Generate a fresh toolpath after changing job settings.'
     : serial && $('job-preset').value!=='custom'?'Enter your verified settings before starting a laser job.'
     : serial && !$('job-arm').checked?'Confirm the physical setup to enable Start laser job.'
     : s.transport==='simulator'?'Start simulation when you’re ready.': '';
 }
-let lastMachineStatus,lastMachineProgress=0;
+let lastMachineStatus,lastMachineProgress=0,lastProfile=null;
+const travelFitsBoard=p=>p&&[p.travelX,p.travelY].every(value=>Number.isFinite(value)&&value>=10&&value<=2000);
+function paintProfile(p){
+  if(p===lastProfile)return;
+  lastProfile=p;
+  $('machine-profile').hidden=!p;
+  $('adopt-travel').hidden=!travelFitsBoard(p);
+  const number=v=>Number.isFinite(v)?new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(v):'—';
+  const flag=v=>v==null?'Not reported':v?'On':'Off';
+  const rows=p?[
+    ['Firmware',['GRBL '+(p.version??'1.1'),p.firmwareInfo].filter(Boolean).join(' · ')],
+    ['Configured travel',p.travelX==null&&p.travelY==null?'Not reported':number(p.travelX)+' × '+number(p.travelY)+' mm'],
+    ['X / Y max axis rates',p.maxFeedX==null&&p.maxFeedY==null?'Not reported':number(p.maxFeedX)+' / '+number(p.maxFeedY)+' mm/min'],
+    ['Max output (S)',number(p.maxPower)],
+    ['Homing / soft limits',flag(p.homingEnabled)+' / '+flag(p.softLimitsEnabled)]
+  ]:[];
+  $('machine-facts').replaceChildren(...rows.flatMap(([label,value])=>[html('dt',label),html('dd',value)]));
+}
+$('adopt-travel').addEventListener('click',()=>{
+  const {status:state,transport,settings:p}=machine.state;
+  if(DEMO||transport!=='serial'||!travelFitsBoard(p)||!['ready','complete'].includes(state)||busy)return;
+  commit(doc=>{doc.width=p.travelX;doc.height=p.travelY;},'Artboard resized to reported travel; artwork unchanged');
+  zoomFit();invalidateJob();
+  $('job-notice').textContent='Artboard resized without moving artwork. Generate a fresh preview and verify physical clearance.';
+});
+
 function updateMachine(s){
   const now=performance.now();
   if(s.status==='running'&&lastMachineStatus===s.status&&now-lastMachineProgress<45)return;
   lastMachineStatus=s.status;lastMachineProgress=now;
   const live=s.transport==='serial', desc=s.controller?.state;
+  paintProfile(live?s.settings:null);
   $('machine-pill').textContent=s.transport?'● '+(live?'GRBL':'Simulator')+(desc?' · '+desc:''):'● Disconnected';
   const wp=s.controller?.workPosition;
   $('job-machine-state').textContent=(s.message||'Disconnected')+(s.settings?' · S max '+s.settings.maxPower:'')+
@@ -648,7 +680,7 @@ $('job-preset').addEventListener('change',()=>{
 for(const k of jobSettings)$(k).addEventListener('input',()=>{$('job-preset').value='custom';invalidateJob();});
 $('job-arm').addEventListener('change',updateJob);
 function machineAction(fn){return async()=>{try{await fn();}catch(e){$('job-machine-state').textContent=messageFor(e);}finally{updateJob();}};}
-$('job-connect').addEventListener('click',machineAction(async()=>{await machine.connectSerial();invalidateJob();$('job-advanced').open=true;
+$('job-connect').addEventListener('click',machineAction(async()=>{if(DEMO)return;await machine.connectSerial();invalidateJob();$('job-advanced').open=true;
     $('job-power').value='';$('job-notice').textContent='Enter the S value verified for your machine and material, then generate a fresh toolpath.';}));
 $('job-simulate').addEventListener('click',machineAction(async()=>{await machine.connectSimulator();if(!viewPlan)await generatePlan();}));
 $('job-disconnect').addEventListener('click',machineAction(()=>machine.disconnect()));

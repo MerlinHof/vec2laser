@@ -5,7 +5,7 @@ import {createMachine,validateJob} from './machine.mjs';
 const limits={maxPower:1000,maxFeed:1000,width:100,height:100};
 const job=['M5','G21','G90','G94','G0 X0 Y0','M4 S140','G1 X12.5 Y5 F1000','M5'];
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function fake({mode=1,status='Idle',faultAt=null,ack=true,running=[],invalid=false,power=1000}={}){
+function fake({mode=1,status='Idle',faultAt=null,ack=true,running=[],invalid=false,power=1000,firmware='',profile=''}={}){
   const writes=[],updates=[];
   let send,disconnect,closed=false,started=false;
   const controller={
@@ -16,8 +16,8 @@ function fake({mode=1,status='Idle',faultAt=null,ack=true,running=[],invalid=fal
       queueMicrotask(()=>{
         if(data==='?'){
           if(!invalid)send('<'+(started&&running.length?running.shift():status)+'|MPos:12,18,0|WCO:2,3,0>\r\n');
-        }else if(data==='$I\n'){send('[VE');send('R:1.1h.20190101:]\r\nok\r\n');}
-        else if(data==='$$\n')send(`$30=${power}\r\n$31=0\r\n$32=${mode}\r\nok\r\n`);
+        }else if(data==='$I\n'){send('[VE');send(`R:1.1h.20190101:${firmware}]\r\nok\r\n`);}
+        else if(data==='$$\n')send(`$30=${power}\r\n$31=0\r\n$32=${mode}\r\n${profile}ok\r\n`);
         else if(data===faultAt)send('error:22\r\n');
         else if(data.charAt(0)==='G'||data.charAt(0)==='M'){
           started=true;
@@ -57,6 +57,26 @@ test('serial handshake, read-only settings, one acknowledgment per block, comple
   assert.deepEqual(rig.writes,['?','$I\n','$$\n','?','?','$I\n','$$\n','?',...job.map(x=>x+'\n'),'?','?','?']);
   await rig.machine.disconnect();assert.equal(rig.machine.state.status,'disconnected');
 });
+test('profile reports controller configuration with no additional queries or writes',async()=>{
+  const rig=fake({firmware:'Example board',profile:'$20=0\r\n$22=1\r\n$110=3000.0\r\n$111=3500\r\n$130=170.5\r\n$131=170\r\n'});
+  await rig.machine.connectSerial();
+  assert.deepEqual(rig.machine.state.settings,{
+    version:'1.1h.20190101',firmwareInfo:'Example board',maxPower:1000,minPower:0,laserMode:true,
+    travelX:170.5,travelY:170,maxFeedX:3000,maxFeedY:3500,homingEnabled:true,softLimitsEnabled:false
+  });
+  assert.deepEqual(rig.writes,['?','$I\n','$$\n','?']);
+});
+
+test('missing, malformed and ambiguous optional metadata stays unknown',async()=>{
+  const rig=fake({firmware:'bad\u001bcontrol',profile:'$20=2\r\n$110=0\r\n$111=-100\r\n$130=170\r\n$130=430\r\n$131=170mm\r\n'});
+  await rig.machine.connectSerial();
+  const {firmwareInfo,travelX,travelY,maxFeedX,maxFeedY,homingEnabled,softLimitsEnabled}=rig.machine.state.settings;
+  assert.deepEqual(
+    [firmwareInfo,travelX,travelY,maxFeedX,maxFeedY,homingEnabled,softLimitsEnabled],
+    Array(7).fill(null)
+  );
+});
+
 test('controller not Idle or not configured for laser mode is not armed',async()=>{
   for(const params of [{mode:0},{status:'Alarm'},{invalid:true}]){
     const rig=fake(params);

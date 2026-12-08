@@ -72,7 +72,7 @@
     </details>
   </aside>
   <section id="start-screen" class="start-screen" aria-labelledby="welcome-title">
-    <header class="welcome-top"><div class="wordmark"><span class="mark" aria-hidden="true">✦</span><strong>vec2laser<span> / studio</span></strong></div><span class="local-badge"><i></i> LOCAL WORKSPACE</span></header>
+    <header class="welcome-top"><div class="wordmark"><span class="mark" aria-hidden="true">✦</span><strong>vec2laser<span> / studio</span></strong></div><span id="mode-label" class="local-badge"><i></i> LOCAL WORKSPACE</span></header>
     <div class="welcome-hero">
       <div class="welcome-copy">
         <p class="eyebrow">DESIGN &amp; LASER WORKSPACE</p>
@@ -169,7 +169,15 @@
         <hr>
         <div class="eyebrow">02 / CHOOSE HOW TO RUN</div><h3>Try it or connect a machine</h3>
         <div class="row-buttons"><button id="job-simulate" type="button">Use simulator</button><button id="job-connect" type="button">Connect laser</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
-        <p id="job-machine-state" role="status">Disconnected</p><p id="job-next" class="job-help"></p>
+        <p id="demo-notice" class="job-help" hidden>Online demo only. To connect a laser, use the installed app or local browser version.</p>
+        <p id="job-machine-state" role="status">Disconnected</p>
+        <section id="machine-profile" class="machine-profile" aria-label="Controller profile" hidden>
+          <div class="eyebrow">READ FROM CONTROLLER</div>
+          <dl id="machine-facts"></dl>
+          <p class="job-help">Configured limits are not measurements. Confirm work zero and physical clearance before starting.</p>
+          <button type="button" id="adopt-travel" hidden>Apply reported travel to artboard</button>
+        </section>
+        <p id="job-next" class="job-help"></p>
         <progress id="job-progress" max="1" value="0" hidden></progress>
         <label class="inline job-arm" id="job-arm-row" hidden><input type="checkbox" id="job-arm"> I verified the work origin, travel area, material settings, and physical safety controls.</label>
         <div class="job-run-actions"><button id="job-run" type="button" class="primary" disabled>Start simulation</button><button id="job-cancel" type="button" disabled>Cancel job</button></div>
