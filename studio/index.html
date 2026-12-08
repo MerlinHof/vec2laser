@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./studio.css">
   <script type="module" src="./app.mjs"></script>
 </head>
-<body class="at-home">
+<body class="at-workbench">
   <aside id="editor-tools" class="sidebar" aria-label="Project and object controls">
     <div class="rail-head"><div class="eyebrow">01 / ARTWORK</div><h2>Design tools</h2><button id="tools-close" aria-label="Close design tools">×</button></div>
     <div class="project-actions"><button data-action="import" title="Import artwork (Ctrl/⌘ O)">＋ Import artwork</button></div>
@@ -71,41 +71,16 @@
       <div class="board-options"><label class="inline"><input id="show-grid" type="checkbox" checked> Grid</label><label class="inline"><input id="snap" type="checkbox"> Snap to 5 mm</label></div>
     </details>
   </aside>
-  <section id="start-screen" class="start-screen" aria-labelledby="welcome-title">
-    <header class="welcome-top"><div class="wordmark"><span class="mark" aria-hidden="true">✦</span><strong>vec2laser<span> / studio</span></strong></div><span id="mode-label" class="local-badge"><i></i> LOCAL WORKSPACE</span></header>
-    <div class="welcome-hero">
-      <div class="welcome-copy">
-        <p class="eyebrow">DESIGN &amp; LASER WORKSPACE</p>
-        <h1 id="welcome-title">Make your<br>mark<span>.</span></h1>
-        <p class="intro">Turn a sketch, photo, or a few words into a laser project. Set it up on screen first, then decide when you’re ready to run.</p>
-        <div class="welcome-actions">
-          <button class="primary" data-action="begin">Start designing <span aria-hidden="true">→</span></button>
-          <button data-action="continue" id="continue-project" hidden>Resume draft</button>
-          <button data-action="open">Open project</button>
-        </div>
-      </div>
-      <figure class="welcome-art" aria-hidden="true">
-        <img src="./studio-illustration.svg" alt="">
-        <figcaption><span>FIG. 01 / THE WORKBENCH</span><span>SCHEMATIC VIEW</span></figcaption>
-      </figure>
-    </div>
-    <div class="welcome-steps">
-      <div><span>01</span><h2>Design</h2><p>Import an SVG or image, or add text and shapes.</p></div>
-      <div><span>02</span><h2>Preview</h2><p>Check where the laser would mark, score, or cut.</p></div>
-      <div><span>03</span><h2>Start</h2><p>Try a simulation first. No machine needed.</p><button class="text-button" data-action="demo">Try the sample project <span aria-hidden="true">→</span></button></div>
-    </div>
-    <p id="welcome-status" class="welcome-status" role="status"></p>
-  </section>
   <main id="editor">
     <header class="topbar">
-      <button class="wordmark" data-action="home" aria-label="Vec2Laser home"><span class="mark" aria-hidden="true">✦</span><strong>vec2laser<span> / studio</span></strong></button>
+      <button class="wordmark" data-action="workbench" aria-label="Return to Workbench"><span class="mark" aria-hidden="true">✦</span><strong>vec2laser<span> / design</span></strong></button>
       <span class="divider" aria-hidden="true"></span>
       <div class="project-title"><label for="project-name">PROJECT NAME</label><input id="project-name" aria-label="Project name" maxlength="120"></div>
       <nav class="top-actions" aria-label="Project actions">
         <button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button>
         <div class="undo-controls"><button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button></div>
         <details id="export-menu"><summary>File <span aria-hidden="true">⌄</span></summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
-        <button class="primary" id="prepare-open"><span aria-hidden="true">▷</span> Prepare &amp; start</button>
+        <button class="primary" id="prepare-open"><span aria-hidden="true">‹</span> Back to Workbench</button>
       </nav>
     </header>
     <section id="workspace" aria-label="Design canvas">
@@ -143,31 +118,53 @@
     </div>
     <div class="dialog-actions"><button id="vector-discard" type="button">Discard changes</button><button id="vector-save" class="primary" type="button">Apply to design</button></div>
   </dialog>
-  <dialog id="job-dialog" aria-labelledby="job-title">
-    <div class="job-header"><div><p class="overline">02 / REVIEW &amp; START</p><h2 id="job-title">Review your job</h2></div><button id="job-close" class="round" type="button" aria-label="Close job settings">×</button></div>
-    <div class="job-body">
-      <section class="job-visual" aria-label="On-screen toolpath">
-        <svg id="job-preview" xmlns="http://www.w3.org/2000/svg" aria-label="Job path preview"></svg>
+  <section id="workbench" aria-labelledby="job-title">
+    <header class="bench-header">
+      <div class="bench-brand"><span class="mark" aria-hidden="true">✦</span><div><p>VEC2LASER <span id="mode-label" hidden>· ONLINE DEMO</span></p><h1 id="job-title">Laser Workbench</h1></div></div>
+      <button id="open-studio" class="primary" data-action="design">Open Design Studio <span aria-hidden="true">→</span></button>
+    </header>
+    <div class="bench-layout">
+     <div class="bench-main">
+      <div class="bench-project">
+       <div><p class="eyebrow">CURRENT PROJECT</p><h2 id="bench-project-name"></h2><p id="bench-project-meta"></p></div>
+       <div class="bench-files">
+        <button data-action="import">Import</button>
+        <button data-action="open">Open</button>
+        <details id="bench-export"><summary>Export</summary><div class="popup"><button data-action="save">Save project</button><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
+        <button data-action="new">New</button>
+       </div>
+      </div>
+      <section class="job-visual" aria-label="Job preview">
+        <div class="job-canvas"><svg id="job-preview" xmlns="http://www.w3.org/2000/svg" aria-label="Job path preview"></svg><div id="workbench-empty" class="job-empty">
+          <span class="empty-icon" aria-hidden="true">✦</span><h2>Start with artwork</h2><p>Drop in an SVG or image, or open Design Studio to make something from scratch.</p>
+          <div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Try the sample</button></div>
+        </div></div>
         <div class="job-metrics"><span id="job-distance">—</span><span id="job-duration">—</span><span id="job-count">—</span></div>
         <p id="job-notice" role="status">Generate the preview to check the artwork and workspace.</p>
         <ul id="job-warnings"></ul>
       </section>
-      <section class="job-form" aria-label="Job controls">
-        <div class="eyebrow">01 / CHECK TOOLPATH</div><label class="stack">Settings preset<select id="job-preset"><option value="balanced">Balanced preview</option><option value="detail">Fine detail preview</option><option value="fast">Fast draft preview</option><option value="custom">Custom</option></select></label>
+      <p class="bench-status" id="bench-status" role="status"></p>
+     </div>
+      <aside class="job-form" aria-label="Job controls">
+        <div class="eyebrow">01 / JOB SETTINGS</div><h2>Setup</h2><label class="stack">Settings preset<select id="job-preset"><option value="balanced">Balanced preview</option><option value="detail">Fine detail preview</option><option value="fast">Fast draft preview</option><option value="custom">Custom</option></select></label>
+        <details id="bench-layer-panel" class="image-settings" hidden>
+          <summary>Layer operations</summary><ul id="bench-layers"></ul>
+          <p class="job-help">Choose which layers to engrave, score, cut, or skip. Edit artwork in Design Studio.</p>
+        </details>
         <p class="job-help">Preview presets are not material or power recommendations.</p>
         <details class="image-settings" id="job-advanced"><summary>Advanced settings</summary>
           <div class="fields">
-            <label>Feed <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
+            <label>Feed (mm/min) <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
             <label>Output S <input id="job-power" type="number" min="0" max="10000" value="200" step="1"></label>
             <label>Pitch (mm) <input id="job-spacing" type="number" min="0.05" max="5" value="0.35" step="0.05"></label>
             <label>Passes <input id="job-passes" type="number" min="1" max="8" value="1" step="1"></label>
           </div>
           <p class="job-help">Feed in mm/min. S is a controller value, not a percent.</p>
         </details>
-        <button id="job-generate" type="button">Generate toolpath</button>
-        <button id="job-show-canvas" type="button" disabled>Show on artboard</button>
+        <button id="job-generate" type="button" class="slice-action">Generate toolpath</button>
+        <button id="job-show-canvas" type="button" disabled>Show artwork</button>
         <hr>
-        <div class="eyebrow">02 / CHOOSE HOW TO RUN</div><h3>Try it or connect a machine</h3>
+        <div class="eyebrow">02 / MACHINE PROFILE</div><h3>Connection</h3>
         <div class="row-buttons"><button id="job-simulate" type="button">Use simulator</button><button id="job-connect" type="button">Connect laser</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
         <p id="demo-notice" class="job-help" hidden>Online demo only. To connect a laser, use the installed app or local browser version.</p>
         <p id="job-machine-state" role="status">Disconnected</p>
@@ -177,13 +174,13 @@
           <p class="job-help">Configured limits are not measurements. Confirm work zero and physical clearance before starting.</p>
           <button type="button" id="adopt-travel" hidden>Apply reported travel to artboard</button>
         </section>
-        <p id="job-next" class="job-help"></p>
+        <hr><div class="eyebrow">03 / RUN</div><p id="job-next" class="job-help"></p>
         <progress id="job-progress" max="1" value="0" hidden></progress>
         <label class="inline job-arm" id="job-arm-row" hidden><input type="checkbox" id="job-arm"> I verified the work origin, travel area, material settings, and physical safety controls.</label>
         <div class="job-run-actions"><button id="job-run" type="button" class="primary" disabled>Start simulation</button><button id="job-cancel" type="button" disabled>Cancel job</button></div>
-      </section>
+      </aside>
     </div>
-  </dialog>
+  </section>
   <dialog id="replace"><form method="dialog"><h2 id="replace-title">Replace this design?</h2><p>Save your current project first if you want to keep a copy.</p><div class="dialog-actions"><button value="cancel">Cancel</button><button class="primary" value="confirm">Replace design</button></div></form></dialog>
 </body>
 </html>
