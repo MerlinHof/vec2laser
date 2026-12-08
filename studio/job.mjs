@@ -286,9 +286,18 @@ async function scan(node,m,spacing,power,bounds,append,budget){
 export async function planJob(source,option={}){
   const doc=normalizeProject(source),o={...JOB_DEFAULTS,...option};
   const maxS=num(o.maxS??1000,'Maximum S',1,100000);
-  const feed=num(o.feed,'Feed',1,50000),power=num(o.power,'Power',1,maxS);
-  const spacing=num(o.spacing,'Line spacing',.02,10),passes=num(o.passes,'Passes',1,16);
-  if(!Number.isInteger(passes))throw Error('Passes must be a whole number.');
+  const settingsFor=(values,label='')=>{
+    const feed=num(values.feed,label+'Feed',1,50000),power=num(values.power,label+'Power',1,maxS);
+    const spacing=num(values.spacing,label+'Line spacing',.02,10),passes=num(values.passes,label+'Passes',1,16);
+    if(!Number.isInteger(passes))throw Error(label+'Passes must be a whole number.');
+    return {feed,power,spacing,passes};
+  };
+  if(!o.operations)settingsFor(o);
+  const settingsByMode=new Map();
+  function forMode(mode){
+    if(!settingsByMode.has(mode))settingsByMode.set(mode,settingsFor({...o,...o.operations?.[mode]},o.operations?mode[0].toUpperCase()+mode.slice(1)+' · ':''));
+    return settingsByMode.get(mode);
+  }
   const origin=o.origin??'top-left';
   if(!['top-left','bottom-left'].includes(origin))throw Error('Invalid origin.');
   if((o.offsetX??0)!==0||(o.offsetY??0)!==0)throw Error('Job offsets must be zero.');
@@ -308,9 +317,10 @@ export async function planJob(source,option={}){
       extent.minX=Math.min(extent.minX,q.x);extent.minY=Math.min(extent.minY,q.y);
       extent.maxX=Math.max(extent.maxX,q.x);extent.maxY=Math.max(extent.maxY,q.y);
     }
-    count+=points.length;
-    if(count*passes>MAX_POINTS)throw Error('Job output limit exceeded. Increase line spacing, reduce passes or simplify artwork.');
-    paths.push({points,power:s,mode});
+    const {feed,passes}=forMode(mode);
+    count+=points.length*passes;
+    if(count>MAX_POINTS)throw Error('Job output limit exceeded. Increase line spacing, reduce passes or simplify artwork.');
+    paths.push({points,power:s,mode,feed,passes});
   }
   async function visit(node,parent=identity,opacity=1){
     if(node.hidden||node.mode==='ignore'||node.mode==='guide'||node.opacity===0)return;
@@ -322,6 +332,7 @@ export async function planJob(source,option={}){
     if(node.mode==='none')return;
     try{
       const mode=node.mode??'cut';
+      const {spacing,power}=forMode(mode);
       if(mode==='engrave'){
         await scan({...node,opacity:opacity*(node.opacity??1)},m,spacing,power,check,append,budget);
         return;
@@ -340,10 +351,14 @@ export async function planJob(source,option={}){
   for(const node of doc.items)await visit(node);
   if(!paths.length)throw Error('No job paths. Add visible artwork and select a machining mode.');
   if(paths.some(path=>path.mode==='engrave'))warnings.push('Raster engraving uses 16 grayscale levels, the first image frame, and the specified line spacing.');
-  const ordered=[...paths.filter(x=>x.mode!=='cut'),...paths.filter(x=>x.mode==='cut')];
-  let length=0,rapid=0,previous=p(0,0),lines=['M5','G21','G90','G94'];
+  const stages=o.operations?[
+    paths.filter(x=>x.mode==='engrave'), paths.filter(x=>x.mode==='score'), paths.filter(x=>x.mode==='cut')
+  ]:[paths.filter(x=>x.mode!=='cut'),paths.filter(x=>x.mode==='cut')];
+  const ordered=stages.flat();
+  let length=0,rapid=0,seconds=0,operationCount=0,previous=p(0,0),lines=['M5','G21','G90','G94'];
   let armed=false;
-  for(let pass=0;pass<passes;pass++)for(const path of ordered){
+  function emit(path){
+    operationCount++;
     const first=path.points[0];
     const contiguous=armed&&path.mode==='engrave'&&gap(previous,first)<.0001;
     if(!contiguous){
@@ -354,12 +369,23 @@ export async function planJob(source,option={}){
     }
     for(let i=1;i<path.points.length;i++){
       const q=path.points[i];
-      lines.push('G1 X'+fmt(q.x)+' Y'+fmt(q.y)+' F'+fmt(feed)+(contiguous&&i===1?' S'+fmt(path.power):''));
-      length+=gap(previous,q);previous=q;
+      lines.push('G1 X'+fmt(q.x)+' Y'+fmt(q.y)+' F'+fmt(path.feed)+(contiguous&&i===1?' S'+fmt(path.power):''));
+      const segmentLength=gap(previous,q);
+      length+=segmentLength;seconds+=60*segmentLength/path.feed;previous=q;
     }
+  }
+  if(o.operations){
+    for(const stage of stages){
+      for(let pass=0,maxPass=stage[0]?.passes??0;pass<maxPass;pass++){
+        for(const path of stage)emit(path);
+      }
+    }
+  }else{
+    for(let pass=0;pass<o.passes;pass++)for(const path of ordered)emit(path);
   }
   if(armed)lines.push('M5');
   if(lines.length>550_000)throw Error('Job exceeds the command limit.');
   return {gcode:lines.join('\n')+'\n',paths:ordered,warnings,bounds:extent,distance:length,rapidDistance:rapid,
-    estimatedSeconds:60*length/feed+60*rapid/1500,operationCount:ordered.length*passes};
+    estimatedSeconds:seconds+60*rapid/1500,operationCount,
+    maxFeed:Math.max(...Array.from(settingsByMode.values(),s=>s.feed))};
 }

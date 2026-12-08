@@ -48,3 +48,20 @@ test('Bézier tessellation includes extrema between regular sample times',async(
   const [points]=flattenSVGPath('M 0 0 Q 1 5 2 0');
   assert.equal(Math.max(...points.map(q=>q.y)),2.5);
 });
+
+test('operation settings use their own feed, output, pass count, and duration',async()=>{
+  const job=await planJob({width:100,height:75,items:[rect,{...rect,id:'b',mode:'score',x:45}]},{
+    operations:{score:{feed:240,power:60,passes:2},cut:{feed:120,power:200,passes:3}}
+  });
+  assert.deepEqual(job.paths.map(({mode,feed,power,passes})=>[mode,feed,power,passes]),[
+    ['score',240,60,2],['cut',120,200,3]
+  ]);
+  assert.equal(job.operationCount,5);
+  assert.equal(job.distance,180);
+  assert.equal(job.maxFeed,240);
+  assert(Math.abs(job.estimatedSeconds-72/4-108/2-60*job.rapidDistance/1500)<1e-8);
+  assert.deepEqual(job.gcode.match(/M4 S\d+/g),['M4 S60','M4 S60','M4 S200','M4 S200','M4 S200']);
+  await assert.rejects(planJob({width:100,height:75,items:[rect]},{
+    operations:{cut:{power:101}},maxS:100
+  }),/Cut · Power/);
+});

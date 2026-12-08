@@ -1,7 +1,7 @@
 import {DEMO} from './demo-config.mjs';
 import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,moveLayer,align,nodeMatrix,selectionBounds} from './model.mjs';
 import {roundedRectPath} from './vector.mjs';
-import {createVectorEditor,inlineVectorSource} from './vector-editor.mjs';
+import {createVectorEditor,inlineVectorSource,splitVectorSource} from './vector-editor.mjs';
 import {planJob} from './job.mjs';
 import {createMachine} from './machine.mjs';
 import {importArtwork,downloadFile,validateArtworkSource} from './io.mjs';
@@ -540,19 +540,52 @@ if(DEMO){
   $('mode-label').hidden=false;
   $('bench-connection').hidden=true;
 }
-const jobSettings=['job-feed','job-power','job-spacing','job-passes'];
+const jobFields={feed:'job-feed',power:'job-power',spacing:'job-spacing',passes:'job-passes'};
+const operationProfile=Object.fromEntries(['engrave','score','cut'].map(mode=>[mode,{feed:600,power:200,spacing:.35,passes:1}]));
+let editingOperation='engrave';
+const jobSettings=Object.values(jobFields);
+function showOperation(mode){
+  editingOperation=mode;$('op-edit').value=mode;
+  $('job-spacing-row').hidden=mode!=='engrave';
+  for(const [key,id] of Object.entries(jobFields))$(id).value=operationProfile[mode][key]??'';
+}
+function activeOperations(){
+  const modes=new Set();
+  const visit=n=>{
+    if(n.hidden||n.opacity===0||['ignore','guide'].includes(n.mode))return;
+    if(n.type==='group')n.children.forEach(visit);
+    else if(['engrave','score','cut'].includes(n.mode))modes.add(n.mode);
+  };
+  store.doc.items.forEach(visit);return [...modes];
+}
+function missingLaserSetting(maxS){
+  for(const mode of activeOperations()){
+    const settings=operationProfile[mode];
+    for(const [key,[min,max]] of Object.entries({feed:[1,10000],power:[1,Math.min(maxS,10000)],passes:[1,8],spacing:[.05,5]})){
+      if(key==='spacing'&&mode!=='engrave')continue;
+      if(!Number.isFinite(settings[key])||settings[key]<min||settings[key]>max||(key==='passes'&&!Number.isInteger(settings[key])))
+        return {mode,id:jobFields[key]};
+    }
+  }
+  return null;
+}
 let planRevision=0;
 function clearJob(){
   viewPlan=null;$('job-overlay').replaceChildren();artwork.removeAttribute('opacity');
 }
 function readPlanSettings(){
-  const [feed,power,spacing,passes]=jobSettings.map(k=>$(k).valueAsNumber);
-  return {feed,power,spacing,passes,origin:'bottom-left',maxS:machine.state.settings?.maxPower??1000};
+  const serial=machine.state.transport==='serial';
+  const operations=Object.fromEntries(activeOperations().map(mode=>{
+    const settings={...operationProfile[mode]};
+    if(!serial&&!Number.isFinite(settings.power))settings.power=200;
+    return [mode,settings];
+  }));
+  return {operations,origin:'bottom-left',maxS:machine.state.settings?.maxPower??1000,maxFeed:Math.max(1,...Object.values(operations).map(o=>o.feed))};
 }
 function paintPaths(target,plan,doc){
   const groups=new Map();
   for(const path of plan.paths){
-    const raster=path.mode==='engrave', bucket=raster?Math.round(path.power/Math.max(1,plan.options.power)*15):0;
+    const raster=path.mode==='engrave', bucket=raster?Math.round(path.power/Math.max(1,(plan.options.operations?.engrave?.power??200))*15):0;
     const key=path.mode+' '+bucket;
     if(!groups.has(key))groups.set(key,{commands:[],raster,bucket,mode:path.mode});
     const {commands}=groups.get(key);
@@ -561,15 +594,15 @@ function paintPaths(target,plan,doc){
   for(const g of groups.values())target.append(svg('path',{d:g.commands.join(' '),fill:'none',
     stroke:g.raster?'#192935':g.mode==='cut'?'#d04454':'#096bc1',
     'stroke-opacity':g.raster?Math.max(.09,g.bucket/15):.95,
-    'stroke-width':g.raster?plan.options.spacing*.94:.38,'stroke-linecap':'round','stroke-linejoin':'round'}));
+    'stroke-width':g.raster?(plan.options.operations?.engrave?.spacing??.35)*.94:.38,'stroke-linecap':'round','stroke-linejoin':'round'}));
 }
 function nextAction(){
   const s=machine.state, wired=s.transport==='serial';
   if(wired){
-    const missing=jobSettings.find(id=>!$(id).value||!$(id).checkValidity());
-    if(missing||$('job-preset').value!=='custom')return {
+    const missing=missingLaserSetting(s.settings?.maxPower??1000);
+    if(missing)return {
       title:'Set up your material',note:'Enter settings verified for this material and controller. Preview presets are not laser settings.',
-      action:'Set laser settings',run:()=>{$('job-advanced').open=true;$(missing??'job-power').focus();}
+      action:'Set laser settings',run:()=>{$('job-advanced').open=true;showOperation(missing.mode);$(missing.id).focus();}
     };
   }
   if(!viewPlan||viewPlan.doc!==store.doc)return {
@@ -597,9 +630,9 @@ function nextAction(){
 async function runPrepared(kind){
   const s=machine.state,plan=viewPlan;
   if(!atBench()||busy||!plan||plan.doc!==store.doc||s.transport!==kind||!['ready','complete'].includes(s.status))return;
-  if(kind==='serial'&&(!$('job-arm').checked||$('job-preset').value!=='custom'))return;
+  if(kind==='serial'&&(!$('job-arm').checked||missingLaserSetting(s.settings?.maxPower??1000)))return;
   const {doc,options,gcode}=plan;
-  await machine.run(gcode,{maxPower:options.maxS,maxFeed:options.feed,width:doc.width,height:doc.height});
+  await machine.run(gcode,{maxPower:options.maxS,maxFeed:plan.maxFeed??options.maxFeed,width:doc.width,height:doc.height});
   if(kind==='simulator'&&machine.state.status==='complete')simulatedPlan=plan;
 }
 function updateNextAction(running){
@@ -623,6 +656,7 @@ function updateJob(){
   updateNextAction(running);
   $('job-show-canvas').hidden=!viewPlan;
   $('job-show-canvas').disabled=running||busy;
+  for(const button of $('bench-layers').querySelectorAll('button'))button.disabled=running||busy;
   for(const field of $('bench-layers').querySelectorAll('select'))field.disabled=running||busy||field.dataset.locked==='true';
   $('open-studio').disabled=running||busy;
   for(const button of $('workbench').querySelectorAll('[data-action]:not(#open-studio)'))button.disabled=running||busy;
@@ -638,7 +672,7 @@ function updateJob(){
   $('job-disconnect').disabled=!s.transport||running;
   $('job-cancel').disabled=!['starting','running','finishing'].includes(s.status);
   $('job-cancel').hidden=$('job-cancel').disabled;
-  for(const k of [...jobSettings,'job-preset','job-arm'])$(k).disabled=running;
+  for(const k of [...jobSettings,'op-edit','job-arm'])$(k).disabled=running;
 
 }
 let lastMachineStatus,lastMachineProgress=0,lastProfile=null;
@@ -699,10 +733,29 @@ function refreshBenchLayers(){
     }
     select.value=n.mode==='guide'||n.mode==='none'?'ignore':n.mode??'score';
     select.dataset.locked=String(!!n.locked);select.disabled=!!n.locked;
-    label.append(name,select);row.append(label);return row;
+    label.append(name,select);row.append(label);
+    if(n.type==='svg'&&!n.locked){
+      const split=html('button','Separate SVG elements');split.type='button';
+      split.dataset.splitSvg=n.id;row.append(split);
+    }
+    return row;
   }));
   if(active)[...list.querySelectorAll('select')].find(el=>el.dataset.operationFor===active)?.focus({preventScroll:true});
 }
+$('bench-layers').addEventListener('click',e=>{
+  const id=e.target.closest('button')?.dataset.splitSvg;
+  if(!id||busy||machineBusy(machine.state))return;
+  const layer=store.doc.items.find(n=>n.id===id&&!n.locked);
+  if(!layer)return;
+  try{
+    const pieces=splitVectorSource(layer.src);
+    if(pieces.length<2){status('This SVG is already a single operation layer.');return;}
+    commit(doc=>{
+      const index=doc.items.findIndex(n=>n.id===id);
+      doc.items.splice(index,1,...pieces.map(part=>({...layer,id:uid(),name:part.name,src:part.src,mode:'ignore'})));
+    },'Separated SVG elements. Choose an operation for each new layer.');
+  }catch(error){status(messageFor(error));}
+});
 $('bench-layers').addEventListener('change',e=>{
   if(busy||machineBusy(machine.state))return;
   const {operationFor:id}=e.target.dataset,mode=e.target.value;
@@ -729,6 +782,7 @@ function renderJobPreview(){
     clip.append(svg('rect',{width:d.width,height:d.height}));
     graphic.setAttribute('clip-path','url(#'+clipId+')');target.append(clip,graphic);
   }
+  $('bench-legend').hidden=!viewPlan||previewArtwork;
   $('job-show-canvas').textContent=previewArtwork?'Show toolpath':'Show artwork';
   $('job-distance').textContent=viewPlan?viewPlan.distance.toFixed(0)+' mm marked':'—';
   $('job-duration').textContent=viewPlan?'≈ '+Math.ceil(viewPlan.estimatedSeconds/60)+' min':'—';
@@ -770,18 +824,18 @@ dropSurface.addEventListener('drop',e=>{
   if(!e.dataTransfer.types.includes('Files'))return;
   e.preventDefault();if(!machineBusy(machine.state))importFiles(e.dataTransfer.files);
 });
-$('job-preset').addEventListener('change',()=>{
-  const vals={balanced:[600,200,.35,1],detail:[600,200,.18,1],fast:[900,200,.6,1]}[$('job-preset').value];
-  if(vals)jobSettings.forEach((k,i)=>{$(k).value=vals[i];});
+$('op-edit').addEventListener('change',()=>showOperation($('op-edit').value));
+for(const [key,id] of Object.entries(jobFields))$(id).addEventListener('input',()=>{
+  operationProfile[editingOperation][key]=$(id).valueAsNumber;
   invalidateJob();
 });
-for(const k of jobSettings)$(k).addEventListener('input',()=>{$('job-preset').value='custom';invalidateJob();});
 $('job-arm').addEventListener('change',updateJob);
 function machineAction(fn){return async()=>{try{await fn();}catch(e){$('job-machine-state').textContent=messageFor(e);}finally{updateJob();}};}
 $('job-connect').addEventListener('click',machineAction(async()=>{
   if(DEMO||busy)return;
   await machine.connectSerial();
-  $('job-power').value='';$('job-advanced').open=true;
+  for(const settings of Object.values(operationProfile))settings.power=null;
+  showOperation(activeOperations()[0]??'engrave');$('job-advanced').open=true;
   invalidateJob();
 }));
 $('job-disconnect').addEventListener('click',machineAction(async()=>{await machine.disconnect();invalidateJob();}));

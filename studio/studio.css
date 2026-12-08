@@ -100,3 +100,5 @@ body.at-workbench #editor,body.at-workbench #editor-tools{display:none!important
 #bench-run-row progress{display:block}
 #job-cancel:not(:disabled){border-color:#a45a51}
 @media(max-width:740px){#workbench:not(.has-artwork):has(.job-form #bench-connection:not([hidden])) .bench-layout{grid-template-columns:minmax(0,1fr)}}
+#bench-layer-panel{margin-bottom:13px}#bench-layer-panel h3{margin:8px 0 4px}#bench-layers{max-height:230px}#bench-layers li{border-bottom:1px solid var(--edge);padding-bottom:4px}#bench-layers li button{font-size:11px;padding:4px 7px;margin:2px 0 2px}
+.bench-legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:12px;margin:6px 0}.bench-legend span:before{content:'';display:inline-block;width:11px;height:3px;margin:0 5px 3px 0;background:#656d72}.bench-legend span:nth-child(2):before{background:#096bc1}.bench-legend span:nth-child(3):before{background:#d04454}

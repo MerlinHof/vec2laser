@@ -41,6 +41,49 @@ export function namespaceVectorIds(root){
   return root;
 }
 export function inlineVectorSource(src){return namespaceVectorIds(document.importNode(readSVG(src),true));}
+const SPLIT_TAGS=new Set(['path','rect','circle','ellipse','line','polygon','polyline','text']);
+const SPLIT_METADATA=new Set(['defs','title','desc']);
+const SPLIT_EFFECTS=['clip-path','mask','marker-start','marker-mid','marker-end'];
+
+// Split visible primitives into independent documents without approximating
+// coordinates. Copy each primitive's ancestor chain, including the SVG root,
+// so its viewBox, inherited paint and transforms still match the original.
+export function splitVectorSource(src){
+  const root=readSVG(src), serializer=new XMLSerializer(), parts=[];
+  let bytes=0;
+  function verify(node){
+    if(node.hasAttribute('href')||SPLIT_EFFECTS.some(key=>node.hasAttribute(key)&&node.getAttribute(key)!=='none')
+      ||[...node.attributes].some(a=>/url\s*\(/i.test(a.value)))
+      throw Error('Remove shared fills, clips, masks, markers, or references before separating this SVG.');
+  }
+  function visit(node,ancestors){
+    if(SPLIT_METADATA.has(node.localName))return;
+    verify(node);
+    if(node.localName==='g'||node===root){
+      if(Number(node.getAttribute('opacity')??1)!==1)
+        throw Error('Flatten group opacity before separating this SVG.');
+      for(const child of node.children)visit(child,[...ancestors,node]);
+      return;
+    }
+    if(!SPLIT_TAGS.has(node.localName))throw Error('Convert SVG '+node.localName+' elements to paths before separating this SVG.');
+    if(parts.length>=96)throw Error('This SVG has more than 96 elements. Split it into smaller drawings first.');
+    const clone=ancestors[0].cloneNode(false);
+    let at=clone;
+    for(const parent of ancestors.slice(1)){
+      const wrapper=parent.cloneNode(false);at.append(wrapper);at=wrapper;
+    }
+    for(const child of node.querySelectorAll('*'))verify(child);
+    at.append(node.cloneNode(true));
+    const xml=serializer.serializeToString(clone);
+    bytes+=new TextEncoder().encode(xml).length;
+    if(bytes>4_000_000)throw Error('The separated artwork would be too large.');
+    const label=node.id||node.querySelector('title')?.textContent?.trim()||node.localName;
+    parts.push({name:(label+' '+(parts.length+1)).slice(0,120),src:asURI(xml)});
+  }
+  visit(root,[]);
+  if(parts.length<2)throw Error('This SVG needs at least two separate elements. A compound path is kept together.');
+  return parts;
+}
 export function createVectorEditor($,{apply}){
   const stage=$('vector-stage'),dialog=$('vector-dialog'),picker=$('vector-elements');
   let root,layerId,selected=null,segment=0,commands=[],drawPoints=null,drag=null,clone,overlay,pairs=[],sceneBox,dirty=false,creating=false;

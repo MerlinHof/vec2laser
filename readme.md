@@ -20,6 +20,8 @@ The Mac and Windows installers aren't signed for public distribution. If your sy
 2. **Design Studio** is where you draw shapes, lay out text and images, and edit SVG paths. Open it from the Workbench. Go back to job setup when you're done; you don't need to export and re-import your design.
 3. **Preview job** shows the planned toolpath. Use **Simulate job** to try it without a device. For hardware, choose **Connect via USB** and check your material settings and physical setup before starting.
 
+In the Workbench, assign **Engrave**, **Score**, **Cut**, or **Skip** beside each layer. For a simple SVG with multiple paths or shapes, **Separate SVG elements** makes each its own layer. The separated layers start as Skip until assigned. Open **Engrave, Score & Cut settings** to set each operation’s speed, output, and passes, plus line spacing for engraving. Engraving and scoring run before cutting.
+
 ![Laser Workbench showing the job preview and setup sidebar](docs/images/split-workbench.webp)
 
 ![A vector path open in the Design Studio's SVG editor](docs/images/studio-vector.webp)

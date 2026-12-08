@@ -84,7 +84,7 @@ export function normalizeProject(value){
     const id=raw.id===undefined?uid():string(raw.id,undefined,'object ID',100);
     if(!id||ids.has(id))throw new TypeError('Duplicate or empty object ID');
     ids.add(id);
-    const mode=raw.mode??(type==='text'?'engrave':'cut');
+    const mode=raw.mode??(['text','image','svg'].includes(type)?'engrave':'score');
     if(!MODES.has(mode))throw new TypeError('Invalid object mode');
     const sizeMin=type==='line'?0:MIN_SIZE;
     const node={id,name:tags(raw.name,type[0].toUpperCase()+type.slice(1)),type,

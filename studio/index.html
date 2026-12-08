@@ -144,28 +144,28 @@
           <div><strong id="bench-next-title">Artwork ready</strong><p id="bench-next-note"></p></div>
           <button id="bench-next-action" type="button" class="primary">Preview job</button>
         </div>
+        <div id="bench-legend" class="bench-legend" aria-label="Toolpath colors" hidden><span>Engrave</span><span>Score</span><span>Cut</span></div>
         <p id="job-notice" role="status" hidden></p>
         <ul id="job-warnings"></ul>
       </section>
       <p class="bench-status" id="bench-status" role="status"></p>
      </div>
       <aside class="job-form" aria-label="Job controls">
-        <div id="bench-settings"><h2>Job settings</h2><label class="stack">Settings preset<select id="job-preset"><option value="balanced">Balanced preview</option><option value="detail">Fine detail preview</option><option value="fast">Fast draft preview</option><option value="custom">Custom</option></select></label>
-        <details id="bench-layer-panel" class="image-settings" hidden>
-          <summary>Layer operations</summary><ul id="bench-layers"></ul>
-          <p class="job-help">Choose which layers to engrave, score, cut, or skip. Edit artwork in Design Studio.</p>
-        </details>
-        <p class="job-help">Preview presets are not material or power recommendations.</p>
-        <details class="image-settings" id="job-advanced"><summary>Advanced settings</summary>
+        <div id="bench-settings"><h2>Job settings</h2>
+        <section id="bench-layer-panel" hidden>
+          <h3>What should each layer do?</h3><ul id="bench-layers"></ul>
+          <p class="job-help">Engrave fills and images. Score traces an outline. Cut follows an outline with separate settings.</p>
+        </section>
+        <details class="image-settings" id="job-advanced"><summary>Engrave, Score &amp; Cut settings</summary>
+          <label class="stack">Edit settings for<select id="op-edit"><option value="engrave">Engrave</option><option value="score">Score</option><option value="cut">Cut</option></select></label>
           <div class="fields">
-            <label>Feed (mm/min) <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
-            <label>Laser output (S) <input id="job-power" type="number" min="0" max="10000" value="200" step="1"></label>
-            <label>Line spacing (mm) <input id="job-spacing" type="number" min="0.05" max="5" value="0.35" step="0.05"></label>
+            <label>Speed (mm/min) <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
+            <label>Laser output (S) <input id="job-power" type="number" min="1" max="10000" value="200" step="1"></label>
+            <label id="job-spacing-row">Line spacing (mm) <input id="job-spacing" type="number" min="0.05" max="5" value="0.35" step="0.05"></label>
             <label>Passes <input id="job-passes" type="number" min="1" max="8" value="1" step="1"></label>
           </div>
-          <p class="job-help">Feed in mm/min. S is a controller value, not a percent.</p>
+          <p class="job-help">Output S is a controller value, not a percent. On USB, enter verified output for each operation you use.</p>
         </details>
-
         <button id="job-show-canvas" type="button" hidden>Show artwork</button>
         </div><div id="bench-connection"><h3>Machine connection</h3>
         <div class="row-buttons"><button id="job-connect" type="button">Connect via USB</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
