@@ -22,7 +22,7 @@
 
 The desktop installers contain the full app, including USB controller support. The Mac and Windows packages are not signed for public distribution or notarized. If your system blocks one, use the local browser version instead of disabling security protections.
 
-**Online demo:** The GitHub Pages build is simulator-only. It has the editor, sample projects, import/export, and toolpath preview, but contains no hardware transport. See the [demo workflow](https://github.com/MerlinHof/vec2laser/actions/workflows/pages.yml) for deployment status.
+**[Try the online demo](https://merlinhof.github.io/vec2laser/studio/):** The GitHub Pages build is simulator-only. It has the editor, sample projects, import/export, and toolpath preview, but contains no hardware transport. See the [demo workflow](https://github.com/MerlinHof/vec2laser/actions/workflows/pages.yml) for deployment status.
 
 <details>
 <summary><strong>Run the local browser version</strong></summary>
