@@ -85,7 +85,6 @@ body.at-workbench #editor,body.at-workbench #editor-tools{display:none!important
 .job-canvas{position:relative}.job-canvas #job-preview{height:clamp(300px,54vh,600px);background-color:var(--canvas);background-image:radial-gradient(var(--edge) 1px,transparent 1px);background-size:18px 18px}.job-empty{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:6px;padding:15px;text-align:center}.job-empty h2{font-size:22px;letter-spacing:-.03em;margin:0}.job-empty p{max-width:33ch;color:var(--muted);margin:0 0 8px}.job-empty-actions{justify-content:center}
 .bench-layout .job-form h2{font-size:23px;margin:2px 0 8px;letter-spacing:-.03em}.bench-layout .job-form{align-self:start}.bench-status{margin-top:8px}.bench-layout .job-form .fields label{grid-template-columns:1fr!important}
 @media(max-width:740px){.bench-layout{grid-template-columns:minmax(0,1fr)}.bench-header{padding:10px 12px}.bench-brand .mark{width:33px;height:33px}.bench-brand h1{font-size:19px}.bench-header button{font-size:12px;padding:7px;min-height:38px}.job-canvas #job-preview{height:clamp(230px,42vh,410px)}.bench-layout .job-form{padding:14px}.bench-files button,.bench-files summary{font-size:12px}}
-.slice-action{background:var(--soft);font-weight:750}
 #bench-layers{list-style:none;padding:0;margin:6px 0;max-height:200px;overflow:auto}#bench-layers label{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:7px;margin:3px 0;font-size:12px}#bench-layers label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bench-layers select{font-size:12px;padding:4px}
 #workbench:not(.has-artwork) .job-form,#workbench:not(.has-artwork) .job-metrics{display:none}
 #workbench:not(.has-artwork) .bench-layout{grid-template-columns:minmax(0,1fr);max-width:1060px}
@@ -93,3 +92,11 @@ body.at-workbench #editor,body.at-workbench #editor-tools{display:none!important
 .bench-next{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 4px;margin-top:8px}.bench-next strong{font-size:15px}.bench-next p{margin:2px 0 0;font-size:12px;color:var(--muted)}
 .job-empty>h2{font-size:clamp(25px,4vw,36px)}.job-empty-actions button{min-height:42px}
 @media(max-width:500px){.bench-next{flex-wrap:wrap}}
+/* One Workbench action; the hardware panel is an optional capability. */
+#workbench:not(.has-artwork) #bench-settings{display:none}
+#workbench:not(.has-artwork):has(.job-form #bench-connection:not([hidden])) .job-form{display:block}
+#workbench:not(.has-artwork):has(.job-form #bench-connection:not([hidden])) .bench-layout{grid-template-columns:minmax(0,1fr) clamp(270px,29vw,355px);max-width:1510px}
+#bench-settings:not([hidden])+#bench-connection h3{margin-top:13px}
+#bench-run-row progress{display:block}
+#job-cancel:not(:disabled){border-color:#a45a51}
+@media(max-width:740px){#workbench:not(.has-artwork):has(.job-form #bench-connection:not([hidden])) .bench-layout{grid-template-columns:minmax(0,1fr)}}

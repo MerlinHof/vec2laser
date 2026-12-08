@@ -150,7 +150,7 @@
       <p class="bench-status" id="bench-status" role="status"></p>
      </div>
       <aside class="job-form" aria-label="Job controls">
-        <h2>Job settings</h2><label class="stack">Settings preset<select id="job-preset"><option value="balanced">Balanced preview</option><option value="detail">Fine detail preview</option><option value="fast">Fast draft preview</option><option value="custom">Custom</option></select></label>
+        <div id="bench-settings"><h2>Job settings</h2><label class="stack">Settings preset<select id="job-preset"><option value="balanced">Balanced preview</option><option value="detail">Fine detail preview</option><option value="fast">Fast draft preview</option><option value="custom">Custom</option></select></label>
         <details id="bench-layer-panel" class="image-settings" hidden>
           <summary>Layer operations</summary><ul id="bench-layers"></ul>
           <p class="job-help">Choose which layers to engrave, score, cut, or skip. Edit artwork in Design Studio.</p>
@@ -159,29 +159,27 @@
         <details class="image-settings" id="job-advanced"><summary>Advanced settings</summary>
           <div class="fields">
             <label>Feed (mm/min) <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
-            <label>Output S <input id="job-power" type="number" min="0" max="10000" value="200" step="1"></label>
-            <label>Pitch (mm) <input id="job-spacing" type="number" min="0.05" max="5" value="0.35" step="0.05"></label>
+            <label>Laser output (S) <input id="job-power" type="number" min="0" max="10000" value="200" step="1"></label>
+            <label>Line spacing (mm) <input id="job-spacing" type="number" min="0.05" max="5" value="0.35" step="0.05"></label>
             <label>Passes <input id="job-passes" type="number" min="1" max="8" value="1" step="1"></label>
           </div>
           <p class="job-help">Feed in mm/min. S is a controller value, not a percent.</p>
         </details>
-        <button id="job-generate" type="button" hidden>Generate toolpath</button>
-        <button id="job-show-canvas" type="button" disabled>Show artwork</button>
-        <hr>
-        <div id="bench-connection"><h3>Machine connection</h3>
-        <div class="row-buttons"><button id="job-simulate" type="button">Use simulator</button><button id="job-connect" type="button">Connect laser</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
-        <p id="demo-notice" class="job-help" hidden>The online demo can only simulate jobs. The desktop app can connect over USB.</p>
-        <p id="job-machine-state" role="status">Disconnected</p>
+
+        <button id="job-show-canvas" type="button" hidden>Show artwork</button>
+        </div><div id="bench-connection"><h3>Machine connection</h3>
+        <div class="row-buttons"><button id="job-connect" type="button">Connect via USB</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
+        <p id="job-machine-state" tabindex="-1" role="status">Disconnected</p>
         <section id="machine-profile" class="machine-profile" aria-label="Controller profile" hidden>
           <div class="eyebrow">READ FROM CONTROLLER</div>
           <dl id="machine-facts"></dl>
           <p class="job-help">Configured limits are not measurements. Confirm work zero and physical clearance before starting.</p>
           <button type="button" id="adopt-travel" hidden>Apply reported travel to artboard</button>
         </section>
-        </div><div id="bench-run-row"><hr><p id="job-next" class="job-help"></p>
+        </div><div id="bench-run-row">
         <progress id="job-progress" max="1" value="0" hidden></progress>
         <label class="inline job-arm" id="job-arm-row" hidden><input type="checkbox" id="job-arm"> I verified the work origin, travel area, material settings, and physical safety controls.</label>
-        <div class="job-run-actions"><button id="job-run" type="button" class="primary" disabled>Start simulation</button><button id="job-cancel" type="button" disabled>Cancel job</button></div></div>
+        <div class="job-run-actions"><button id="job-cancel" type="button" disabled>Cancel job</button></div></div>
       </aside>
     </div>
   </section>

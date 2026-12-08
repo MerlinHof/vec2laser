@@ -10,7 +10,7 @@ Design artwork and prepare laser jobs in one app, with a separate workspace for 
 | :--- | :--- | :--- |
 | [Apple Silicon (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.4.0/Vec2Laser-Studio-0.4.0-mac-arm64.dmg) · [Intel (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.4.0/Vec2Laser-Studio-0.4.0-mac-x64.dmg) | [Windows x64 (.exe)](https://github.com/MerlinHof/vec2laser/releases/download/v0.4.0/Vec2Laser-Studio-0.4.0-win-x64.exe) | [Debian / Ubuntu x64 (.deb)](https://github.com/MerlinHof/vec2laser/releases/download/v0.4.0/Vec2Laser-Studio-0.4.0-linux-amd64.deb) |
 
-**Current installers: v0.4.0.** The split workspace described below is new in v0.5.0. The downloads above are the full app, including USB support; Python is not needed. [SHA-256 checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.4.0/SHA256SUMS.txt)
+**Current installers: v0.4.0.** The split Workbench and Design Studio are in newer builds. The downloads above are the full app, including USB support; Python is not needed. [SHA-256 checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.4.0/SHA256SUMS.txt)
 
 The Mac and Windows installers aren't signed for public distribution. If your system blocks the app, use the online demo or the local browser option below rather than disabling security protections.
 
@@ -18,7 +18,7 @@ The Mac and Windows installers aren't signed for public distribution. If your sy
 
 1. **Workbench** is where you import artwork, open and save projects, review laser settings and the controller profile, and preview or simulate a job.
 2. **Design Studio** is where you draw shapes, lay out text and images, and edit SVG paths. Open it from the Workbench. Go back to job setup when you're done; you don't need to export and re-import your design.
-3. **Preview first.** Review the generated toolpath before using the simulator or connecting hardware. Preview shows where the tool would move, not how the material will look.
+3. **Preview job** shows the planned toolpath. Use **Simulate job** to try it without a device. For hardware, choose **Connect via USB** and check your material settings and physical setup before starting.
 
 ![Laser Workbench showing the job preview and setup sidebar](docs/images/split-workbench.webp)
 
