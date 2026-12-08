@@ -68,9 +68,10 @@ jobs:
           compression-level: 0
 
   release:
-    name: Attach installers to draft release
+    name: Publish desktop preview
     needs: package
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    concurrency: vec2laser-desktop-publish
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -83,18 +84,20 @@ jobs:
           pattern: Vec2Laser-Studio-*
           path: release
           merge-multiple: true
-      - name: Verify the tag and draft the release
+      - name: Publish packages and checksums from this commit
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION_TAG: ${{ github.ref_name }}
+          VERSION_REF: ${{ github.ref }}
         run: |
-          expected="v$(node -p "require('./package.json').version")"
-          test "$VERSION_TAG" = "$expected"
+          version="$(node -p "require('./package.json').version")"
+          tag="v$version"
+          case "$VERSION_REF" in refs/tags/*) test "$VERSION_REF" = "refs/tags/$tag";; esac
           test "$(find release -type f | wc -l)" -eq 4
           (cd release && sha256sum -- * > SHA256SUMS.txt)
-          if gh release view "$VERSION_TAG" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/existing-release" 2>/dev/null; then
-            test "$(cat "$RUNNER_TEMP/existing-release")" = true
-            gh release upload "$VERSION_TAG" release/* --clobber
-          else
-            gh release create "$VERSION_TAG" release/* --draft --verify-tag --generate-notes --title "Vec2Laser Studio ${VERSION_TAG#v}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists; published installers are never overwritten."
+            exit 0
           fi
+          gh release create "$tag" release/* --target "$GITHUB_SHA" --prerelease \
+            --title "Vec2Laser Studio $version (desktop preview)" \
+            --notes "Preview builds for macOS (Apple Silicon and Intel), Windows x64, and Debian/Ubuntu x64. These packages are not signed for public distribution or notarized. The README documents the local browser alternative. Physical laser hardware has not been tested."

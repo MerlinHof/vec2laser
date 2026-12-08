@@ -64,7 +64,8 @@ function configureSession() {
   studioSession = session.fromPartition(smoke ? 'desktop-smoke' : 'persist:vec2laser-studio');
   studioSession.protocol.handle(SCHEME, serve);
   studioSession.setPermissionCheckHandler((contents, permission, origin, details) =>
-    !smoke && permission === 'serial' && contents === win?.webContents && isLocalOrigin(origin) &&
+    !smoke && permission === 'serial' && contents === win?.webContents &&
+    isLocalOrigin(details?.securityOrigin || origin) &&
     (!details?.requestingUrl || isLocalOrigin(details.requestingUrl)) &&
     details?.isMainFrame !== false
   );
@@ -96,7 +97,8 @@ function createWindow() {
   const contents = window.webContents;
   function handleNavigation(event, url) {
     event.preventDefault();
-    if (EXTERNAL_LINKS.has(url)) shell.openExternal(url).catch(() => {});
+    const destination = event.url || url;
+    if (EXTERNAL_LINKS.has(destination)) shell.openExternal(destination).catch(() => {});
   }
   contents.on('will-navigate', handleNavigation);
   contents.on('will-frame-navigate', event => { if (!event.isMainFrame) event.preventDefault(); });
@@ -122,8 +124,8 @@ async function runSmoke(contents, load) {
     await load;
     const ok = await contents.executeJavaScript(`(async () => {
       const css = document.styleSheets.length > 0;
-      const module = await import('./model.mjs');
-      return css && !!document.querySelector('#stage') && !!Object.keys(module).length &&
+      await import('./app.mjs');
+      return css && !!document.querySelector('#stage') &&
         window.isSecureContext && typeof require === 'undefined' && typeof window.process === 'undefined';
     })()`);
     if (!ok) throw new Error('Editor failed to load with the expected security settings.');

@@ -70,6 +70,6 @@ npm test
 npm start
 ```
 
-`npm run dist` makes the package for the host OS. The GitHub Actions matrix builds and smoke-tests each target and attaches installers to a draft release when a matching version tag is pushed. Browser launch instructions are above.
+`npm run dist` makes the package for the host OS. The GitHub Actions matrix builds and smoke-tests each target and publishes installers and checksums as a GitHub preview release for each new package version. Browser launch instructions are above.
 
 [License](LICENSE)
