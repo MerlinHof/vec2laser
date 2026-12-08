@@ -87,6 +87,9 @@ body.at-workbench #editor,body.at-workbench #editor-tools{display:none!important
 @media(max-width:740px){.bench-layout{grid-template-columns:minmax(0,1fr)}.bench-header{padding:10px 12px}.bench-brand .mark{width:33px;height:33px}.bench-brand h1{font-size:19px}.bench-header button{font-size:12px;padding:7px;min-height:38px}.job-canvas #job-preview{height:clamp(230px,42vh,410px)}.bench-layout .job-form{padding:14px}.bench-files button,.bench-files summary{font-size:12px}}
 .slice-action{background:var(--soft);font-weight:750}
 #bench-layers{list-style:none;padding:0;margin:6px 0;max-height:200px;overflow:auto}#bench-layers label{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:7px;margin:3px 0;font-size:12px}#bench-layers label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bench-layers select{font-size:12px;padding:4px}
-.demo-guide{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;margin-bottom:16px;background:var(--soft);border:1px solid var(--edge);border-radius:11px}
-.demo-guide h2{margin:2px 0;font-size:clamp(17px,2.1vw,22px);letter-spacing:-.03em}.demo-guide p{margin:0;color:var(--muted);font-size:12px}.demo-guide p.eyebrow{font-size:10px}
-@media(max-width:540px){.demo-guide{display:grid}.demo-guide .primary{justify-self:start}}
+#workbench:not(.has-artwork) .job-form,#workbench:not(.has-artwork) .job-metrics{display:none}
+#workbench:not(.has-artwork) .bench-layout{grid-template-columns:minmax(0,1fr);max-width:1060px}
+#workbench:not(.has-artwork) #job-preview>rect{fill:none;stroke:none}
+.bench-next{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 4px;margin-top:8px}.bench-next strong{font-size:15px}.bench-next p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.job-empty>h2{font-size:clamp(25px,4vw,36px)}.job-empty-actions button{min-height:42px}
+@media(max-width:500px){.bench-next{flex-wrap:wrap}}

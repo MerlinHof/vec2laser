@@ -537,9 +537,8 @@ for(const [id,key,divisor] of [['corner-radius','rx',1],['corner-smoothing','cor
 const machineBusy=s=>['connecting','starting','running','finishing','stopping'].includes(s.status);
 const machine=createMachine({onState:updateMachine,...(DEMO?{serial:null}:{})});
 if(DEMO){
-  $('demo-guide').hidden=false;
   $('mode-label').hidden=false;
-  $('job-connect').hidden=true;$('demo-notice').hidden=false;
+  $('bench-connection').hidden=true;$('job-run').hidden=true;$('demo-notice').hidden=false;
 }
 const jobSettings=['job-feed','job-power','job-spacing','job-passes'];
 let planRevision=0;
@@ -564,51 +563,46 @@ function paintPaths(target,plan,doc){
     'stroke-opacity':g.raster?Math.max(.09,g.bucket/15):.95,
     'stroke-width':g.raster?plan.options.spacing*.94:.38,'stroke-linecap':'round','stroke-linejoin':'round'}));
 }
-function demoStep(){
+function nextAction(){
   const s=machine.state;
-  if(!store.doc.items.length)return {
-    step:'01 / ADD ARTWORK',title:'Try a laser job without a laser',
-    note:'Start with a ready-made design. Nothing connects to a machine.',
-    action:'Load sample design',run:demo
-  };
   if(!viewPlan||viewPlan.doc!==store.doc)return {
-    step:'02 / PREVIEW',title:'See where the laser would move',
-    note:'Turn the artwork into a toolpath. This only draws a preview.',
-    action:'Generate preview',run:generatePlan
+    title:'Artwork ready',note:'Preview what will be engraved, scored, or cut.',
+    action:'Preview job',run:generatePlan
   };
-  if(s.status==='complete')return {
-    step:'DONE / TRY AN EDIT',title:'Your simulation is complete',
-    note:'No machine was used. Edit the artwork in Design Studio and come back to preview your changes.',
-    action:'Open Design Studio',run:()=>changeWorkspace(false)
+  if(DEMO||s.transport==='simulator')return {
+    title:s.status==='complete'?'Simulation complete':'Preview ready',
+    note:s.status==='complete'?'No hardware was used. Edit the artwork or run the simulation again.':'Try the job on screen. No hardware will be used.',
+    action:s.status==='complete'?'Run again':'Simulate job',
+    run:async()=>{if(!machine.state.transport)await machine.connectSimulator();$('job-run').click();}
+  };
+  if(s.transport==='serial')return {
+    title:'Preview ready',note:'Check your physical setup before starting.',
+    action:'Review machine setup',run:()=>$('job-arm').focus()
   };
   return {
-    step:'03 / SIMULATE',title:'Try running the job on screen',
-    note:'Watch the simulated job progress. No equipment will move or fire.',
-    action:'Start simulation',run:async()=>{
-      if(!machine.state.transport)await machine.connectSimulator();
-      $('job-run').click();
-    }
+    title:'Preview ready',note:'Try a simulation before connecting a laser.',
+    action:'Simulate job',
+    run:async()=>{await machine.connectSimulator();$('job-run').click();}
   };
 }
-function updateDemoGuide(running){
-  if(!DEMO)return;
-  const next=demoStep(),button=$('demo-guide-next');
-  const show=(id,value)=>{const node=$(id);if(node.textContent!==value)node.textContent=value;};
-  show('demo-guide-step',next.step);
-  show('demo-guide-title',next.title);
-  show('demo-guide-note',next.note);
-  show('demo-guide-next',busy?'Working…':running?'Simulating…':next.action);
-  button.disabled=running||busy;
+function updateNextAction(running){
+  const hasArt=!!store.doc.items.length,n=nextAction();
+  $('bench-next').hidden=!hasArt;
+  const show=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value;};
+  show('bench-next-title',n.title);show('bench-next-note',n.note);
+  show('bench-next-action',busy?'Working…':running?'Job in progress…':n.action);
+  $('bench-next-action').disabled=running||busy;
+  $('bench-connection').hidden=DEMO;
+  $('bench-run-row').hidden=DEMO&&!machine.state.transport;
 }
-$('demo-guide-next').addEventListener('click',async()=>{
-  if(!DEMO||busy||machineBusy(machine.state))return;
-  try{await demoStep().run();}
-  catch(error){status(messageFor(error));}
+$('bench-next-action').addEventListener('click',async()=>{
+  if(busy||machineBusy(machine.state)||!store.doc.items.length)return;
+  try{await nextAction().run();}catch(e){status(messageFor(e));}
   finally{updateJob();}
 });
 function updateJob(){
   const s=machine.state, running=machineBusy(s);
-  updateDemoGuide(running);
+  updateNextAction(running);
   const noArt=!store.doc.items.length;
   $('job-show-canvas').disabled=!viewPlan||running||busy;
   $('job-generate').disabled=running||busy||noArt;
@@ -618,6 +612,7 @@ function updateJob(){
   const serial=s.transport==='serial';
   $('job-arm-row').hidden=!serial;
   $('job-run').textContent=serial?'Start laser job':'Start simulation';
+  $('job-run').hidden=!serial;
   $('job-run').disabled=busy||!viewPlan||viewPlan.doc!==store.doc||
     !['ready','complete'].includes(s.status)||(serial&&(!$('job-arm').checked||$('job-preset').value!=='custom'));
   $('adopt-travel').disabled=running;
@@ -628,7 +623,7 @@ function updateJob(){
   $('job-disconnect').disabled=!s.transport||running;
   $('job-cancel').disabled=!['starting','running','finishing'].includes(s.status);
   for(const k of [...jobSettings,'job-preset','job-arm'])$(k).disabled=running;
-  $('job-next').textContent=running?'':noArt?'Import artwork before running a job.'
+  $('job-next').textContent=DEMO?'':running?'':noArt?'Import artwork before running a job.'
     : !s.transport?(DEMO?'Use the simulator to try your job.':'New here? Use the simulator. It won’t move or fire a laser.')
     : !viewPlan?'Generate a fresh toolpath after changing job settings.'
     : serial && $('job-preset').value!=='custom'?'Enter your verified settings before starting a laser job.'
@@ -672,6 +667,7 @@ function updateMachine(s){
   $('job-machine-state').textContent=(s.message||'Disconnected')+(s.settings?' · S max '+s.settings.maxPower:'')+
     (wp?.length>=2?' · Work X '+wp[0].toFixed(2)+', Y '+wp[1].toFixed(2):'');
   $('job-progress').hidden=!(s.total>0);$('job-progress').value=s.total?s.sent/s.total:0;
+  if(DEMO&&s.status==='complete')status('Simulation complete. No hardware was used.');
   if(!machineBusy(s))$('job-arm').checked=false;
   updateJob();
 }
@@ -707,6 +703,7 @@ function refreshBench(){
   $('bench-project-name').textContent=name;
   $('bench-project-meta').textContent=`${width} × ${height} mm · ${items.length} ${items.length===1?'layer':'layers'}`;
   $('workbench-empty').hidden=items.length>0;
+  $('workbench').classList.toggle('has-artwork',items.length>0);
   refreshBenchLayers();
   renderJobPreview();
 }
@@ -734,7 +731,7 @@ async function generatePlan(){
   $('job-arm').checked=false;
   clearJob();
   const doc=store.doc,options=readPlanSettings(),revision=++planRevision;
-  $('job-notice').textContent='Preparing toolpaths…';$('job-generate').disabled=true;
+  $('job-notice').hidden=true;$('job-notice').textContent='Preparing toolpaths…';$('job-generate').disabled=true;
   busy=true;updateJob();
   try{
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
@@ -742,7 +739,7 @@ async function generatePlan(){
     if(revision!==planRevision||doc!==store.doc)return;
     viewPlan={...plan,doc,options,canvas:false};
     $('job-notice').textContent='Prepared paths. Blue = score, red = cut, gray = engraving. The estimate excludes acceleration and controller delays.';
-  }catch(error){if(revision===planRevision)$('job-notice').textContent=messageFor(error);}
+  }catch(error){if(revision===planRevision){$('job-notice').hidden=false;$('job-notice').textContent=messageFor(error);}}
   finally{busy=false;renderJobPreview();}
 }
 function invalidateJob(){

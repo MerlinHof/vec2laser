@@ -121,14 +121,10 @@
   <section id="workbench" aria-labelledby="job-title">
     <header class="bench-header">
       <div class="bench-brand"><span class="mark" aria-hidden="true">✦</span><div><p>VEC2LASER <span id="mode-label" hidden>· ONLINE DEMO</span></p><h1 id="job-title">Laser Workbench</h1></div></div>
-      <button id="open-studio" class="primary" data-action="design">Open Design Studio <span aria-hidden="true">→</span></button>
+      <button id="open-studio" class="primary" data-action="design">Design Studio <span aria-hidden="true">→</span></button>
     </header>
     <div class="bench-layout">
      <div class="bench-main">
-      <section id="demo-guide" class="demo-guide" aria-labelledby="demo-guide-title" hidden>
-        <div><p class="eyebrow" id="demo-guide-step">QUICK TOUR</p><h2 id="demo-guide-title">Try a laser job without a laser</h2><p id="demo-guide-note">Use a ready-made design to see what the app does. Nothing connects to a machine.</p></div>
-        <button id="demo-guide-next" class="primary" type="button">Load sample design</button>
-      </section>
       <div class="bench-project">
        <div><p class="eyebrow">CURRENT PROJECT</p><h2 id="bench-project-name"></h2><p id="bench-project-meta"></p></div>
        <div class="bench-files">
@@ -140,17 +136,21 @@
       </div>
       <section class="job-visual" aria-label="Job preview">
         <div class="job-canvas"><svg id="job-preview" xmlns="http://www.w3.org/2000/svg" aria-label="Job path preview"></svg><div id="workbench-empty" class="job-empty">
-          <span class="empty-icon" aria-hidden="true">✦</span><h2>Start with artwork</h2><p>Drop in an SVG or image, or open Design Studio to make something from scratch.</p>
-          <div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Try the sample</button></div>
+          <span class="empty-icon" aria-hidden="true">✦</span><h2>Add artwork</h2><p>Drop an SVG or image here, or make something in Design Studio.</p>
+          <div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Use sample design</button></div>
         </div></div>
         <div class="job-metrics"><span id="job-distance">—</span><span id="job-duration">—</span><span id="job-count">—</span></div>
-        <p id="job-notice" role="status">Generate the preview to check the artwork and workspace.</p>
+        <div id="bench-next" class="bench-next" hidden>
+          <div><strong id="bench-next-title">Artwork ready</strong><p id="bench-next-note"></p></div>
+          <button id="bench-next-action" type="button" class="primary">Preview job</button>
+        </div>
+        <p id="job-notice" role="status" hidden></p>
         <ul id="job-warnings"></ul>
       </section>
       <p class="bench-status" id="bench-status" role="status"></p>
      </div>
       <aside class="job-form" aria-label="Job controls">
-        <div class="eyebrow">01 / JOB SETTINGS</div><h2>Setup</h2><label class="stack">Settings preset<select id="job-preset"><option value="balanced">Balanced preview</option><option value="detail">Fine detail preview</option><option value="fast">Fast draft preview</option><option value="custom">Custom</option></select></label>
+        <h2>Job settings</h2><label class="stack">Settings preset<select id="job-preset"><option value="balanced">Balanced preview</option><option value="detail">Fine detail preview</option><option value="fast">Fast draft preview</option><option value="custom">Custom</option></select></label>
         <details id="bench-layer-panel" class="image-settings" hidden>
           <summary>Layer operations</summary><ul id="bench-layers"></ul>
           <p class="job-help">Choose which layers to engrave, score, cut, or skip. Edit artwork in Design Studio.</p>
@@ -165,10 +165,10 @@
           </div>
           <p class="job-help">Feed in mm/min. S is a controller value, not a percent.</p>
         </details>
-        <button id="job-generate" type="button" class="slice-action">Generate toolpath</button>
+        <button id="job-generate" type="button" hidden>Generate toolpath</button>
         <button id="job-show-canvas" type="button" disabled>Show artwork</button>
         <hr>
-        <div class="eyebrow">02 / MACHINE PROFILE</div><h3>Connection</h3>
+        <div id="bench-connection"><h3>Machine connection</h3>
         <div class="row-buttons"><button id="job-simulate" type="button">Use simulator</button><button id="job-connect" type="button">Connect laser</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
         <p id="demo-notice" class="job-help" hidden>The online demo can only simulate jobs. The desktop app can connect over USB.</p>
         <p id="job-machine-state" role="status">Disconnected</p>
@@ -178,10 +178,10 @@
           <p class="job-help">Configured limits are not measurements. Confirm work zero and physical clearance before starting.</p>
           <button type="button" id="adopt-travel" hidden>Apply reported travel to artboard</button>
         </section>
-        <hr><div class="eyebrow">03 / RUN</div><p id="job-next" class="job-help"></p>
+        </div><div id="bench-run-row"><hr><p id="job-next" class="job-help"></p>
         <progress id="job-progress" max="1" value="0" hidden></progress>
         <label class="inline job-arm" id="job-arm-row" hidden><input type="checkbox" id="job-arm"> I verified the work origin, travel area, material settings, and physical safety controls.</label>
-        <div class="job-run-actions"><button id="job-run" type="button" class="primary" disabled>Start simulation</button><button id="job-cancel" type="button" disabled>Cancel job</button></div>
+        <div class="job-run-actions"><button id="job-run" type="button" class="primary" disabled>Start simulation</button><button id="job-cancel" type="button" disabled>Cancel job</button></div></div>
       </aside>
     </div>
   </section>
