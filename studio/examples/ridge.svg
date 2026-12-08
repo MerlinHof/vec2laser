@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="216" viewBox="0 0 300 216">
+  <title>Alpine ridge</title>
+  <g fill="none" stroke="#262823" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="150" cy="106" r="79"/>
+    <path d="M75 132l26-20 23 12 33-49 21 29 13-13 34 36M142 97l15 5 10-11m12 13 12 9 10-10M99 142c16 0 26 9 43 9s27-9 44-9 23 3 35 6m-112 12c12 2 21 8 34 8s28-8 43-8c8 0 15 1 22 3"/>
+    <path d="M111 67h15m-7-7v14m77-14h7m-3.5-3.5v7"/>
+  </g>
+</svg>

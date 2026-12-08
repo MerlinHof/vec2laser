@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Vec2Laser Studio</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Project and object controls">
+    <header class="brand">
+      <span class="overline"><span class="dot"></span> DESIGN WORKSPACE</span>
+      <h1>Vec2Laser</h1>
+      <p>Studio <span>·</span> Offline editor</p>
+    </header>
+    <div class="project-actions">
+      <button class="primary" data-action="import" title="Import artwork (Ctrl/⌘ O)">＋ Import artwork</button>
+      <button class="round" data-action="open" title="Open project" aria-label="Open project"><img src="../frontend/assets/images/file.png" alt=""></button>
+      <button class="round" data-action="preview" title="Toggle clean preview" aria-label="Toggle clean preview" aria-pressed="false"><img src="../frontend/assets/images/preview.png" alt=""></button>
+    </div>
+    <input id="import-file" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.bmp" multiple hidden>
+    <input id="open-file" type="file" accept=".json,.vec2laser" hidden>
+    <section class="pane" aria-labelledby="create-heading">
+      <h2 id="create-heading">Add to canvas</h2>
+      <div class="tools">
+        <button data-add="text" title="Add text">T <span>Text</span></button>
+        <button data-add="rect" title="Add rectangle">▭ <span>Box</span></button>
+        <button data-add="ellipse" title="Add ellipse">◯ <span>Oval</span></button>
+        <button data-add="line" title="Add line">╱ <span>Line</span></button>
+      </div>
+    </section>
+    <section class="pane layer-pane" aria-labelledby="layers-heading">
+      <div class="section-title"><h2 id="layers-heading">Layers</h2><span id="layer-count" class="quiet"></span></div>
+      <ul id="layers"></ul>
+      <div class="row-buttons" aria-label="Layer order"><button data-action="raise">↑ Raise</button><button data-action="lower">↓ Lower</button><button data-action="group">Group</button><button data-action="ungroup">Ungroup</button><button data-action="duplicate">Duplicate</button><button data-action="delete">Delete</button></div>
+    </section>
+    <section class="pane inspector" aria-labelledby="selection-heading">
+      <div class="section-title"><h2 id="selection-heading">Inspector</h2><span class="quiet" id="selection-count"></span></div>
+      <div id="nothing-selected" class="hint">Select something on the board or in Layers to edit it.</div>
+      <div id="properties" hidden>
+        <label id="object-name-row" class="stack">Layer name<input id="name-prop" type="text" maxlength="120"></label>
+        <div class="fields">
+          <label>X <input id="x-prop" type="number" step="0.1"></label>
+          <label>Y <input id="y-prop" type="number" step="0.1"></label>
+          <label>W <input id="w-prop" type="number" min="0.5" step="0.1"></label>
+          <label>H <input id="h-prop" type="number" min="0.5" step="0.1"></label>
+          <label id="angle-row">Angle <input id="angle-prop" type="number" step="1"></label>
+          <label class="inline"><input id="aspect" type="checkbox" checked> Lock ratio</label>
+        </div>
+        <div id="text-fields" hidden>
+          <label class="stack">Text<textarea id="text-prop" rows="2" maxlength="1200"></textarea></label>
+          <label class="stack">Typeface<select id="font-prop"><option value="sans-serif">Sans</option><option value="serif">Serif</option><option value="monospace">Monospace</option></select></label>
+        </div>
+        <div id="paint-fields" hidden>
+          <label class="stack">Appearance<select id="mode-prop"><option value="fill">Solid fill</option><option value="outline">Outline</option><option value="both">Fill + outline</option></select></label>
+          <div class="fields paint"><label>Fill <input id="fill-prop" type="color"></label><label>Outline <input id="stroke-prop" type="color"></label></div>
+        </div>
+        <div id="alignment" class="row-buttons" aria-label="Align selection"><button data-align="left">Align left</button><button data-align="center">Center</button><button data-align="top">Align top</button></div>
+      </div>
+    </section>
+    <details class="pane board-pane" open>
+      <summary>Artboard</summary>
+      <div class="fields"><label>Width <input id="board-w" type="number" min="10" max="2000" step="1"></label><label>Height <input id="board-h" type="number" min="10" max="2000" step="1"></label></div>
+      <div class="board-options"><label class="inline"><input id="show-grid" type="checkbox" checked> Grid</label><label class="inline"><input id="snap" type="checkbox"> Snap to 5 mm</label></div>
+    </details>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div class="project-title"><label for="project-name">PROJECT</label><input id="project-name" aria-label="Project name" maxlength="120"></div>
+      <div class="top-actions">
+        <button data-action="new">New</button><button data-action="demo">Example</button>
+        <span class="divider" aria-hidden="true"></span>
+        <button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button>
+        <button data-action="save">Save project</button>
+        <details id="export-menu"><summary class="primary">Export <span aria-hidden="true">⌄</span></summary><div class="popup"><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
+      </div>
+    </header>
+    <section id="workspace" aria-label="Design canvas">
+      <svg id="stage" xmlns="http://www.w3.org/2000/svg" aria-label="Artwork on the design board" tabindex="0">
+        <defs><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#90a5bb" stroke-opacity=".33" stroke-width=".28"></path></pattern></defs>
+        <rect id="paper" fill="#ffffff"></rect><rect id="grid-cover" fill="url(#grid)" pointer-events="none"></rect>
+        <g id="art"></g><g id="selection"></g>
+      </svg>
+      <div class="canvas-hint" id="canvas-hint">Drop SVG or an image here, or add text to get started.</div>
+      <div id="preview-badge" class="canvas-hint" hidden>Clean preview <button data-action="preview">Exit</button></div>
+      <div class="view-tools" aria-label="Canvas zoom"><button data-action="out" aria-label="Zoom out">−</button><output id="zoom">100%</output><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
+    </section>
+    <footer><span id="status" role="status" aria-live="polite">Ready</span><span id="board-size"></span><span class="offline">● No machine connection</span></footer>
+  </main>
+  <dialog id="replace"><form method="dialog"><h2 id="replace-title">Replace this design?</h2><p>Save your current project first if you want to keep a copy.</p><div class="dialog-actions"><button value="cancel">Cancel</button><button class="primary" value="confirm">Replace design</button></div></form></dialog>
+</body>
+</html>
