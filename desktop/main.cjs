@@ -125,6 +125,7 @@ async function runSmoke(contents, load) {
     const ok = await contents.executeJavaScript(`(async () => {
       const css = document.styleSheets.length > 0;
       await import('./app.mjs');
+      await import('./vector-editor.mjs');
       return css && !!document.querySelector('#stage') &&
         window.isSecureContext && typeof require === 'undefined' && typeof window.process === 'undefined';
     })()`);

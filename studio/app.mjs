@@ -1,4 +1,6 @@
 import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,moveLayer,align,nodeMatrix,selectionBounds} from './model.mjs';
+import {roundedRectPath} from './vector.mjs';
+import {createVectorEditor,inlineVectorSource} from './vector-editor.mjs';
 import {planJob} from './job.mjs';
 import {createMachine} from './machine.mjs';
 import {importArtwork,downloadFile,validateArtworkSource} from './io.mjs';
@@ -47,16 +49,23 @@ function defaultNode(type,fields={}){
   return {id:uid(),name:({text:'Text',rect:'Rectangle',ellipse:'Ellipse',line:'Line'})[type]??'Artwork',type,
     x:store.doc.width/2,y:store.doc.height/2,w:60,h:35,angle:0,fill:'#164f84',stroke:'#123c69',appearance:'fill',mode:['image','svg','text'].includes(type)?'engrave':'score',strokeWidth:.7,...fields};
 }
-function paintNode(node,top=false,hit=false){
+function paintNode(node,top=false,hit=false,inlineSVG=false){
   if(node.hidden)return null;
   const g=svg('g',{transform:'matrix('+nodeMatrix(node).join(' ')+')'});
   if(top&&hit&&!node.locked)g.dataset.id=node.id;
   const {w,h,type}=node;
   if(node.opacity!==undefined)set(g,'opacity',node.opacity);
-  if(type==='group'){for(const child of node.children){const p=paintNode(child);if(p)g.append(p);}return g;}
+  if(type==='group'){for(const child of node.children){const p=paintNode(child,false,false,inlineSVG);if(p)g.append(p);}return g;}
   const colors={fill:node.appearance==='outline'?'none':node.fill??'#164f84',stroke:node.appearance==='fill'?'none':node.stroke??'#123c69','stroke-width':node.strokeWidth??.7,'stroke-linejoin':'round'};
   const box={x:-w/2,y:-h/2,width:w,height:h};
-  if(type==='image'||type==='svg'){
+  if(type==='svg'&&inlineSVG&&safeRenderSource(node)){
+    // Keep imported paths as SVG geometry in the exported design.
+    const image=inlineVectorSource(node.src);
+    const mediaW=Number(image.getAttribute('width')),mediaH=Number(image.getAttribute('height'));
+    const transform=[w/mediaW,0,0,h/mediaH,-w/2,-h/2];
+    g.append(attrs(svg('g'),{transform:'matrix('+transform.join(' ')+')'}));
+    g.lastChild.append(image);
+  }else if(type==='image'||type==='svg'){
     if(safeRenderSource(node)){
       const image=svg('image',{...box,href:node.src,preserveAspectRatio:'none'});
       if(type==='image'&&node.raster&&(node.raster.brightness||node.raster.contrast||node.raster.invert||node.raster.threshold)){
@@ -81,7 +90,7 @@ function paintNode(node,top=false,hit=false){
     const lines=(node.text??'Text').split('\n').slice(0,40), lineH=h/Math.max(1,lines.length);
     lines.forEach((value,i)=>g.append(svg('text',{...colors,x:0,y:-h/2+lineH*(i+.73),'font-size':lineH*.88,'font-family':['sans-serif','serif','monospace'].includes(node.font)?node.font:'sans-serif','font-weight':'650','text-anchor':'middle',textLength:w,lengthAdjust:'spacingAndGlyphs'},value||' ')));
   } else if(type==='rect'||type==='rectangle'){
-    g.append(svg('rect',{...box,...colors,rx:Math.min(node.rx??2,w/2,h/2)}));
+    g.append(svg('path',{...colors,d:roundedRectPath(box.x,box.y,w,h,node.rx??2,node.cornerSmoothing??0)}));
   } else if(type==='ellipse'||type==='circle'){
     g.append(svg('ellipse',{...colors,rx:w/2,ry:h/2}));
   } else if(type==='line'){
@@ -159,6 +168,10 @@ function refresh(){
   $('paint-fields').hidden=!n||!['text','line','ellipse','rect','circle','rectangle'].includes(n.type);
   $('operation-row').hidden=!n||n.type==='group';
   $('image-fields').hidden=n?.type!=='image';
+  $('corner-fields').hidden=!['rect','rectangle'].includes(n?.type);
+  $('vector-open').hidden=n?.type!=='svg';
+  $('vector-open').disabled=!n||n.locked;
+  setField('corner-radius',n?.rx??2);setField('corner-smoothing',Math.round((n?.cornerSmoothing??0)*100));
   if(n){
     setField('operation',['ignore','none','guide'].includes(n.mode)?'ignore':n.mode??'score');
     for(const o of $('operation').options)o.disabled=(n.type==='image'||n.type==='text')&&['cut','score'].includes(o.value);
@@ -193,6 +206,7 @@ function pick(id,add){const node=store.doc.items.find(n=>n.id===id);if(!node||no
 function applySelection(fn,msg){const ids=editable().map(n=>n.id);if(!ids.length)return;commit(doc=>{const result=fn(doc,ids);if(Array.isArray(result))selection=new Set(result);},msg);}
 function centeredSize(type){return type==='text'?{w:68,h:13,text:'Your text',font:'sans-serif',name:'Text'}:type==='line'?{w:62,h:32,appearance:'outline'}:type==='ellipse'?{w:46,h:32}:{};}
 function insert(type){
+  if(type==='vector'){openVector();return;}
   const n=defaultNode(type,centeredSize(type));
   commit(d=>{d.items.push(n);selection=new Set([n.id]);},'Added '+n.name.toLowerCase());
   if(type==='text'){$('text-prop').focus();$('text-prop').select();}else focusCanvas();
@@ -316,7 +330,7 @@ function serializeArtwork(){
   const {width:w,height:h}=store.doc;
   // createElementNS and XMLSerializer emit the namespace without a duplicate attribute.
   const svgOut=svg('svg',{width:w+'mm',height:h+'mm',viewBox:`0 0 ${w} ${h}`});
-  for(const node of store.doc.items){const p=paintNode(node);if(p)svgOut.append(p);}
+  for(const node of store.doc.items){const p=paintNode(node,false,false,true);if(p)svgOut.append(p);}
   return new XMLSerializer().serializeToString(svgOut);
 }
 async function pngExport(){
@@ -442,7 +456,7 @@ const actions={
   duplicate:()=>applySelection(duplicate,'Duplicated selection'),
   delete:()=>applySelection((d,ids)=>{d.items=d.items.filter(n=>!ids.includes(n.id));return [];},'Deleted selection'),
   save:()=>{const content=JSON.stringify({version:1,doc:store.doc});if(new Blob([content]).size>MAX_PROJECT){status('Project exceeds the 24 MB save limit. Remove or reduce some artwork first.');return;}downloadFile(filename()+'.vec2laser',content,'application/json');status('Downloaded editable project');},
-  svg:()=>{downloadFile(filename()+'.svg',serializeArtwork(),'image/svg+xml;charset=utf-8');status('Exported design SVG');},
+  svg:()=>runBusy(()=>{downloadFile(filename()+'.svg',serializeArtwork(),'image/svg+xml;charset=utf-8');status('Exported design SVG');}),
   png:()=>runBusy(pngExport),in:()=>zoom(1.2),out:()=>zoom(1/1.2),fit:zoomFit
 };
 document.addEventListener('click',e=>{
@@ -456,7 +470,7 @@ document.addEventListener('click',e=>{
   else if(button.dataset.align)applySelection((d,ids)=>align(d,ids,button.dataset.align),'Aligned selection');
 });
 document.addEventListener('keydown',e=>{
-  if(busy||$('replace').open||$('job-dialog').open||document.body.classList.contains('at-home')||e.defaultPrevented)return;
+  if(busy||$('replace').open||$('job-dialog').open||$('vector-dialog').open||document.body.classList.contains('at-home')||e.defaultPrevented)return;
   const tag=e.target.tagName, typing=['INPUT','TEXTAREA','SELECT'].includes(tag)||e.target.isContentEditable;
   const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
   if(cmd&&key==='s'){e.preventDefault();actions.save();return;}
@@ -489,6 +503,33 @@ try{
 setHome(true);
 new ResizeObserver(()=>{if(stage.clientWidth&&stage.clientHeight)draw();}).observe(stage);
 
+const vectorEditor=createVectorEditor($,{apply(id,src){
+  if(id){
+    if(!store.doc.items.some(n=>n.id===id&&!n.locked&&n.type==='svg'))throw Error('The original layer is no longer available.');
+    commit(d=>{d.items.find(n=>n.id===id).src=src;},'Updated SVG elements');
+  }else{
+    const w=Math.min(100,store.doc.width*.9,store.doc.height*.9/0.65);
+    const n=defaultNode('svg',{name:'Vector drawing',src,w,h:w*.65,mode:'score'});
+    commit(d=>{d.items.push(n);selection=new Set([n.id]);},'Added vector drawing');
+  }
+}});
+function openVector(layer){
+  if(busy||layer?.locked)return;
+  try{vectorEditor.open(layer);}catch(error){status(messageFor(error));}
+}
+$('vector-open').addEventListener('click',()=>{const n=single();if(n?.type==='svg')openVector(n);});
+stage.addEventListener('dblclick',e=>{
+  const id=e.target.closest('[data-id]')?.dataset.id,n=store.doc.items.find(item=>item.id===id);
+  if(n?.type==='svg')openVector(n);
+});
+for(const [id,key,divisor] of [['corner-radius','rx',1],['corner-smoothing','cornerSmoothing',100]]){
+  $(id).addEventListener('change',()=>{
+    const n=single(),f=$(id),v=f.valueAsNumber/divisor;
+    if(!['rect','rectangle'].includes(n?.type)||n.locked)return;
+    if(!f.checkValidity()||!Number.isFinite(v)){f.value=key==='rx'?n.rx??2:(n.cornerSmoothing??0)*100;return;}
+    commit(d=>{d.items.find(item=>item.id===n.id)[key]=v;},'Updated corners');
+  });
+}
 const machineBusy=s=>['connecting','starting','running','finishing','stopping'].includes(s.status);
 const machine=createMachine({onState:updateMachine});
 const dialog=$('job-dialog');

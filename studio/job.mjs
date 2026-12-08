@@ -1,5 +1,6 @@
 import {normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
+import {parsePath,roundedRectPath} from './vector.mjs';
 
 export const JOB_DEFAULTS=Object.freeze({feed:600,power:200,spacing:.25,passes:1});
 const MAX_POINTS=240000,MAX_PIXELS=2_000_000;
@@ -17,9 +18,7 @@ function primitives(n,m){
   if(['rect','rectangle'].includes(type)){
     const r=Math.min(n.rx??2,x,y);
     if(!r)return [[p(-x,-y),p(x,-y),p(x,y),p(-x,y),p(-x,-y)]];
-    const corners=[p(x-r,-y+r),p(x-r,y-r),p(-x+r,y-r),p(-x+r,-y+r)];
-    const pts=corners.flatMap((c,i)=>arc(c.x,c.y,r,r,(i-1)*Math.PI/2,i*Math.PI/2,Math.ceil(steps(r)/4)));
-    return [[...pts,pts[0]]];
+    return flattenSVGPath(roundedRectPath(-x,-y,w,h,r,n.cornerSmoothing??0),m);
   }
   if(['ellipse','circle'].includes(type))return [arc(0,0,x,y,0,2*Math.PI,steps(Math.max(x,y)))];
   if(type==='line')return [[p(-x,y),p(x,-y)]];
@@ -50,39 +49,91 @@ function transform(value){
   }
   return m;
 }
-function pathData(s,m){
-  const tokens=s.match(/[a-z]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi)??[];
-  if(s.replace(/[a-z]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi,'').replace(/[\s,]/g,'')||tokens.length>MAX_POINTS*2)throw Error('Invalid or overly complex SVG path.');
-  const all=[];let out,q=p(0,0),sub=q,k=0,cmd='',previous='',control;
-  const isCmd=a=>/^[a-z]$/i.test(a??'');
-  const read=()=>{if(k>=tokens.length||isCmd(tokens[k]))throw Error('Incomplete SVG path.');return num(Number(tokens[k++]),'SVG coordinate',-1e8,1e8);};
-  const add=coord=>{if(!out)throw Error('SVG path must start with M.');out.push(coord);q=coord;};
-  let used=0;
-  while(k<tokens.length){
-    if(isCmd(tokens[k]))cmd=tokens[k++];
-    const key=cmd.toUpperCase(),rel=key!==cmd;
-    const xy=()=>p(read()+(rel?q.x:0),read()+(rel?q.y:0));
-    if(key==='M'){sub=q=xy();all.push(out=[q]);cmd=rel?'l':'L';}
-    else if(key==='Z'){add(sub);cmd='';}
-    else if(key==='L')add(xy());
-    else if(key==='H')add(p(read()+(rel?q.x:0),q.y));
-    else if(key==='V')add(p(q.x,read()+(rel?q.y:0)));
-    else if(['C','S','Q','T'].includes(key)){
-      const a=q, reflected=control?p(2*a.x-control.x,2*a.y-control.y):a;
-      const b=key==='S'?(['C','S'].includes(previous)?reflected:a):key==='T'?(['Q','T'].includes(previous)?reflected:a):xy();
-      const c=['C','S'].includes(key)?xy():null,d=xy();
+const TAU=2*Math.PI;
+const mod=(n,d)=>((n%d)+d)%d;
+
+// SVG endpoint parameterization. Normalize undersized radii as the browser does,
+// then sample in source coordinates; callers retain their normal board checks.
+function arcPoints(from,to,rx,ry,degrees,large,sweep,m,remaining,viewport){
+  if(gap(from,to)===0)return [];
+  rx=Math.abs(rx);ry=Math.abs(ry);
+  if(!rx||!ry)return [to];
+  const phi=(degrees%360)*Math.PI/180,c=Math.cos(phi),s=Math.sin(phi);
+  const x=(from.x-to.x)/2,y=(from.y-to.y)/2;
+  const u=c*x+s*y,v=-s*x+c*y;
+  const grow=Math.max(1,Math.hypot(u/rx,v/ry));
+  rx*=grow;ry*=grow;
+  const U=u/rx,V=v/ry,den=U*U+V*V;
+  if(den===0||![rx,ry,den].every(Number.isFinite))throw Error('SVG arc exceeds numeric limits.');
+  const k=(large===sweep?-1:1)*Math.sqrt(Math.max(0,1/den-1));
+  const cxp=k*rx*V,cyp=-k*ry*U;
+  const cx=c*cxp-s*cyp+(from.x+to.x)/2,cy=s*cxp+c*cyp+(from.y+to.y)/2;
+  const ax=rx*c,ay=rx*s,bx=-ry*s,by=ry*c;
+  const start=Math.atan2(V-cyp/ry,U-cxp/rx);
+  const end=Math.atan2(-V-cyp/ry,-U-cxp/rx);
+  const span=sweep?mod(end-start,TAU):mod(start-end,TAU);
+  const sx=m[0]*ax+m[2]*ay,sy=m[1]*ax+m[3]*ay;
+  const tx=m[0]*bx+m[2]*by,ty=m[1]*bx+m[3]*by;
+  const radius=Math.hypot(sx,sy)+Math.hypot(tx,ty);
+  const steps=Math.max(4,Math.ceil(span*Math.max(radius/1.1,Math.sqrt(radius/.08))));
+  if(!Number.isFinite(steps)||steps+12>remaining)throw Error('SVG arc exceeds output limits.');
+  const cuts=Array.from({length:steps-1},(_,i)=>(i+1)*span/steps);
+  // Include extrema so the preview and limits cannot depend on tessellation phase.
+  const matrices=[[ax,bx],[ay,by],[sx,tx],[sy,ty]];
+  if(viewport)matrices.push(
+    [viewport[0]*ax+viewport[2]*ay,viewport[0]*bx+viewport[2]*by],
+    [viewport[1]*ax+viewport[3]*ay,viewport[1]*bx+viewport[3]*by]
+  );
+  for(const [a,b] of matrices){
+    const t=Math.atan2(b,a);
+    for(const angle of [t,t+Math.PI]){
+      const d=sweep?mod(angle-start,TAU):mod(start-angle,TAU);
+      if(d>1e-10&&d<span-1e-10)cuts.push(d);
+    }
+  }
+  cuts.sort((a,b)=>a-b);
+  return cuts.map(d=>{
+    const t=start+(sweep?d:-d);
+    return p(cx+ax*Math.cos(t)+bx*Math.sin(t),cy+ay*Math.cos(t)+by*Math.sin(t));
+  }).concat(to);
+}
+
+export function flattenSVGPath(s,m=identity,viewport=null){
+  const all=[];let out,q=p(0,0),sub=q,used=0;
+  const add=coord=>{if(!out)throw Error('SVG path must start with M.');if(++used>MAX_POINTS)throw Error('SVG path exceeds output limits.');out.push(coord);q=coord;};
+  for(const segment of parsePath(s)){
+    const [x,y,a,b,c,d,e]=segment.values;
+    if(segment.type==='M'){sub=q=p(x,y);all.push(out=[q]);}
+    else if(segment.type==='Z')add(sub);
+    else if(segment.type==='L')add(p(x,y));
+    else if(segment.type==='A'){
+      for(const point of arcPoints(q,p(d,e),x,y,a,b,c,m,MAX_POINTS-used,viewport))add(point);
+    }else{
+      const start=q,first=p(x,y),second=segment.type==='C'?p(a,b):null,end=second?p(c,d):p(a,b);
       const lerp=(f,g,t)=>p(f.x+(g.x-f.x)*t,f.y+(g.y-f.y)*t);
-      const length=[a,b,...c?[c]:[],d].map(v=>apply(m,v)).reduce(([sum,last],v)=>[sum+(last?gap(last,v):0),v],[0,null])[0];
+      const knots=[start,first,...second?[second]:[],end], world=knots.map(v=>apply(m,v));
+      const length=world.slice(1).reduce((sum,v,i)=>sum+gap(world[i],v),0);
       const steps=Math.max(9,Math.ceil(length/1.1));
-      if(steps>MAX_POINTS-used)throw Error('SVG path exceeds output limits.');
-      used+=steps;
-      for(let i=1;i<=steps;i++){
-        const t=i/steps,u=lerp(a,b,t),v=lerp(b,c??d,t);
-        add(c?lerp(lerp(u,v,t),lerp(v,lerp(c,d,t),t),t):lerp(u,v,t));
+      if(!Number.isFinite(steps)||steps+12>MAX_POINTS-used)throw Error('SVG path exceeds output limits.');
+      const cuts=new Set(Array.from({length:steps},(_,i)=>(i+1)/steps));
+      for(const coordinates of [knots,world,...viewport?[knots.map(v=>apply(viewport,v))]:[]])for(const axis of ['x','y']){
+        const [a,b,c,d]=coordinates.map(q=>q[axis]);
+        const insert=t=>{if(t>0&&t<1)cuts.add(t);};
+        if(!second)insert((a-b)/(a-2*b+c));
+        else{
+          const aa=-a+3*b-3*c+d,bb=2*(a-2*b+c),cc=b-a;
+          if(!aa)insert(-cc/bb);
+          else{
+            const disc=bb*bb-4*aa*cc;
+            if(disc>=0){insert((-bb-Math.sqrt(disc))/(2*aa));insert((-bb+Math.sqrt(disc))/(2*aa));}
+          }
+        }
       }
-      control=c??b;
-    }else throw Error('Unsupported SVG path command '+(cmd||'(empty)')+'. Flatten curves/arcs or engrave the SVG as an image.');
-    previous=key;
+      for(const t of [...cuts].sort((a,b)=>a-b)){
+        const u=lerp(start,first,t),v=lerp(first,second??end,t);
+        add(t===1?end:second?lerp(lerp(u,v,t),lerp(v,lerp(second,end,t),t),t):lerp(u,v,t));
+      }
+    }
   }
   return all.filter(a=>a.length>1);
 }
@@ -104,16 +155,22 @@ function vectorSVG(n,m){
     dy=(rh-box[3]*sy)*(aspect[0].includes('YMax')?1:aspect[0].includes('YMid')?.5:0);
   }
   const base=multiply(m,[sx*n.w/rw,0,0,sy*n.h/rh,(-box[0]*sx+dx)*n.w/rw-n.w/2,(-box[1]*sy+dy)*n.h/rh-n.h/2]);
+  const det=m[0]*m[3]-m[1]*m[2];
+  if(!Number.isFinite(det)||Math.abs(det)<1e-12)throw Error('SVG artwork transform is singular.');
+  const inverse=multiply([m[3]/det,-m[1]/det,-m[2]/det,m[0]/det,0,0],[1,0,0,1,-m[4],-m[5]]);
   const result=[];let count=0;
-  function walk(e,ancestor){
+  function walk(e,ancestor,inheritedVisibility='visible'){
     if(e.getAttribute('display')==='none'||Number(e.getAttribute('opacity')??1)===0)return;
+    const visibility=e.getAttribute('visibility')??inheritedVisibility;
     if(['defs','title','desc','linearGradient','radialGradient','stop','symbol'].includes(e.localName))return;
     if(['clip-path','mask','marker-start','marker-mid','marker-end'].some(k=>e.hasAttribute(k)))throw Error('Clips, masks and markers are not supported for vector jobs. Flatten the SVG first or engrave it.');
     const at=multiply(ancestor,transform(e.getAttribute('transform')));
-    if(e.localName==='g'||e===root){for(const c of e.children)walk(c,at);return;}
+    if(e.localName==='g'||e===root){for(const c of e.children)walk(c,at,visibility);return;}
+    if(visibility==='hidden'||visibility==='collapse')return;
+    const viewport=multiply(inverse,at);
     const get=(k,fallback=0)=>{const val=e.getAttribute(k);if(val===null)return fallback;const values=nums(val);if(values.length!==1)throw Error('Unsupported SVG length.');return values[0];};
     let paths;
-    if(e.localName==='path')paths=pathData(e.getAttribute('d')??'',at);
+    if(e.localName==='path')paths=flattenSVGPath(e.getAttribute('d')??'',at,viewport);
     else if(e.localName==='line')paths=[[p(get('x1'),get('y1')),p(get('x2'),get('y2'))]];
     else if(['polyline','polygon'].includes(e.localName)){
       const flat=nums(e.getAttribute('points')??'');
@@ -125,9 +182,14 @@ function vectorSVG(n,m){
       const rect=e.localName==='rect',cx=rect?get('x')+get('width')/2:get('cx'),cy=rect?get('y')+get('height')/2:get('cy');
       const w=rect?get('width'):get('rx',get('r'))*2,h=rect?get('height'):get('ry',get('r'))*2;
       if(w<=0||h<=0)return;
-      const rx=get('rx',get('ry'));
-      if(rect&&get('ry',rx)!==rx)throw Error('Elliptically rounded SVG rectangles must be flattened for vector jobs.');
-      paths=primitives({type:rect?'rect':'ellipse',w,h,rx},at).map(points=>points.map(q=>p(q.x+cx,q.y+cy)));
+      if(rect){
+        const x=cx-w/2,y=cy-h/2,rx=Math.min(w/2,get('rx',get('ry'))),ry=Math.min(h/2,get('ry',get('rx')));
+        if(rx<0||ry<0)throw Error('SVG corner radii cannot be negative.');
+        paths=!rx||!ry?[[p(x,y),p(x+w,y),p(x+w,y+h),p(x,y+h),p(x,y)]]
+          : flattenSVGPath(`M ${x+rx} ${y} H ${x+w-rx} A ${rx} ${ry} 0 0 1 ${x+w} ${y+ry}
+            V ${y+h-ry} A ${rx} ${ry} 0 0 1 ${x+w-rx} ${y+h} H ${x+rx}
+            A ${rx} ${ry} 0 0 1 ${x} ${y+h-ry} V ${y+ry} A ${rx} ${ry} 0 0 1 ${x+rx} ${y} Z`,at,viewport);
+      }else paths=primitives({type:'ellipse',w,h},at).map(points=>points.map(q=>p(q.x+cx,q.y+cy)));
     }else throw Error('SVG vector jobs do not support '+e.localName+'. Convert it to paths or engrave the SVG.');
     for(const points of paths){
       count+=points.length;
@@ -136,8 +198,6 @@ function vectorSVG(n,m){
     }
   }
   walk(root,base);
-  const det=m[0]*m[3]-m[1]*m[2];
-  if(!Number.isFinite(det)||Math.abs(det)<1e-12)throw Error('SVG artwork transform is singular.');
   for(const path of result)for(const q of path){
     const x=q.x-m[4],y=q.y-m[5],localX=(m[3]*x-m[2]*y)/det,localY=(m[0]*y-m[1]*x)/det;
     if(Math.abs(localX)>n.w/2+.00001||Math.abs(localY)>n.h/2+.00001)
@@ -183,11 +243,15 @@ async function scan(node,m,spacing,power,bounds,append,budget){
       paint.restore();
     }
   }else{
-    const outlines=primitives(node,m);if(!outlines)throw Error('Unsupported engraved object.');
-    paint.beginPath();for(const line of outlines){paint.moveTo(line[0].x,line[0].y);for(const q of line.slice(1))paint.lineTo(q.x,q.y);}
-    paint.lineWidth=node.strokeWidth??.7;
-    if(node.appearance!=='outline'&&node.fill!=='none'&&node.type!=='line'){paint.fillStyle=node.fill;paint.fill();}
-    if((node.appearance!=='fill'||node.type==='line')&&node.stroke!=='none'){paint.strokeStyle=node.stroke;paint.stroke();}
+    const outline=new Path2D();
+    const {w,h,type}=node;
+    if(type==='rect'||type==='rectangle')outline.addPath(new Path2D(roundedRectPath(-w/2,-h/2,w,h,node.rx??2,node.cornerSmoothing??0)));
+    else if(type==='ellipse'||type==='circle')outline.ellipse(0,0,w/2,h/2,0,0,TAU);
+    else if(type==='line'){outline.moveTo(-w/2,h/2);outline.lineTo(w/2,-h/2);}
+    else throw Error('Unsupported engraved object.');
+    paint.lineWidth=node.strokeWidth??.7;paint.lineJoin='round';paint.lineCap='round';
+    if(node.appearance!=='outline'&&node.fill!=='none'&&type!=='line'){paint.fillStyle=node.fill;paint.fill(outline);}
+    if((node.appearance!=='fill'||type==='line')&&node.stroke!=='none'){paint.strokeStyle=node.stroke;paint.stroke(outline);}
   }
   const data=paint.getImageData(0,0,w,h).data;
   const {contrast=0,brightness=0,invert=false,threshold=0}=node.raster??{};

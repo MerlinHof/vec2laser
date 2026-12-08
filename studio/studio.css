@@ -60,3 +60,14 @@ body.at-home{display:block;height:auto;min-height:100dvh;background:#172923;colo
 @media(max-height:500px) and (max-width:720px){.mobile-tools main{height:48dvh}.sidebar{max-height:52dvh}.empty-board{padding:5px;gap:0}.empty-icon{display:none}}
 @media(min-width:1000px){.welcome-copy h1{font-size:clamp(72px,7vw,107px)}}
 #stage:focus{outline:none}#stage:focus-visible{outline:2px solid var(--blue);outline-offset:-3px}
+.corner-fields{margin:12px 0;padding:8px 10px;border:1px solid var(--edge);border-radius:8px}.corner-fields h3{margin:0;font-size:12px}.corner-fields .fields label{display:grid;gap:3px}
+#vector-open{margin:7px 0;background:var(--soft);font-weight:680}
+#vector-dialog{width:min(1100px,96vw);max-height:94dvh;padding:18px}#vector-dialog .dialog-actions{margin-top:14px}
+.vector-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,.4fr);gap:14px}.vector-scene{min-width:0}.vector-inspector{border-left:1px solid var(--edge);padding-left:14px;max-height:62dvh;overflow:auto;scrollbar-width:thin}
+.vector-toolbar{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap}
+#vector-stage{width:100%;height:clamp(210px,52vh,565px);display:block;touch-action:none;user-select:none;border:1px solid var(--edge);border-radius:10px;background:var(--canvas)}
+.vector-handle{cursor:grab;stroke:#1c624a;stroke-width:1.55;vector-effect:non-scaling-stroke;fill:#fffdf6}.vector-handle[data-kind=control]{fill:#f4c38b}.vector-handle.selected{fill:#4cae89;stroke:#174331}
+.vector-control-line{stroke:#327853;stroke-width:1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke;pointer-events:none}
+#vector-status{color:var(--muted);font-size:12px;margin:6px 0 0}.vector-attributes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.vector-attributes label,.vector-inspector .fields label{display:grid;gap:3px;min-width:0}
+@media(max-width:720px){.vector-layout{grid-template-columns:1fr}.vector-inspector{border-left:0;border-top:1px solid var(--edge);padding:4px 0 0;max-height:none;overflow:visible}#vector-dialog{padding:10px}#vector-stage{height:240px}}
+.tools{grid-template-columns:repeat(5,minmax(0,1fr))}.tools span{font-size:10px}

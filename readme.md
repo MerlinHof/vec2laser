@@ -45,6 +45,17 @@ On Windows use `py backend/server.py --open`. If the browser doesn't open, visit
 
 ![Review screen with the generated toolpath and Start simulation control](docs/images/studio-review.webp)
 
+### Design directly in Studio
+
+![Vector editor showing an imported SVG with Bézier handles and an element inspector](docs/images/studio-vector.webp)
+
+- **Edit an import:** Select an SVG and choose **Edit SVG elements**, or double-click it. Select a path to drag anchors and Bézier handles. Use the segment inspector for exact coordinates, ellipse radii, rotation, and sweep.
+- **Draw a path:** Choose **Vector**, place points, then finish the open path or close it. Turn a straight segment into a quadratic, cubic or elliptical arc, and adjust it before applying.
+- **Shape the corners:** Add a box, then set its radius in millimetres and its smoothing independently. The artboard, SVG export and toolpath use the same corner geometry.
+- **Keep your artwork editable:** Apply your changes as a single undoable edit and save a project file. SVG export writes vector content as paths and shapes, not a screenshot.
+
+The editor covers standard paths, basic shapes and simple SVG text. Complex SVGs with clipping, filters, or CSS-based styling are not a full-fidelity round trip; flatten unsupported effects in the source app if they matter to the job.
+
 ### When you want more control
 
 - **Design:** Import SVG, PNG, JPEG, WebP, GIF or BMP. Arrange, group, rotate, resize, and align layers. Select an image to adjust contrast, brightness, threshold or inversion. Select text or a shape to set fill and outline.

@@ -23,3 +23,28 @@ test('fails closed for offsets, settings and out-of-work-area artwork',async()=>
   await assert.rejects(planJob({...doc,items:[{...rect,x:1}]}),/exceeds the work area/);
   await assert.rejects(planJob({...doc,items:[{...rect,type:'text',text:'Cut text'}]}),/must use Engrave/);
 });
+
+test('SVG arc tessellation keeps exact endpoints and transformed extrema',async()=>{
+  const {flattenSVGPath}=await import('./job.mjs');
+  const [points]=flattenSVGPath('M 10 0 a 10 5 0 0 1 -20 0',[1,0,1,1,0,0]);
+  assert.deepEqual(points[0],{x:10,y:0});
+  assert.deepEqual(points.at(-1),{x:-10,y:0});
+  assert(Math.abs(Math.max(...points.map(p=>p.y))-5)<1e-8);
+  assert(Math.abs(Math.max(...points.map(p=>p.x+p.y))-Math.hypot(10,5))<1e-8);
+  const [line]=flattenSVGPath('M 0 0 A 0 1 0 0 1 8 6');
+  assert.deepEqual(line,[{x:0,y:0},{x:8,y:6}]);
+  assert.throws(()=>flattenSVGPath('M 0 0 A 50000000 50000000 0 1 0 2 4'),/output limits/);
+});
+
+test('native corner smoothing changes the generated outline within the same bounds',async()=>{
+  const circular=await planJob({width:100,height:75,items:[{...rect,rx:3,cornerSmoothing:0}]});
+  const smooth=await planJob({width:100,height:75,items:[{...rect,rx:3,cornerSmoothing:1}]});
+  assert.deepEqual(circular.bounds,smooth.bounds);
+  assert.notDeepEqual(circular.paths[0].points,smooth.paths[0].points);
+});
+
+test('Bézier tessellation includes extrema between regular sample times',async()=>{
+  const {flattenSVGPath}=await import('./job.mjs');
+  const [points]=flattenSVGPath('M 0 0 Q 1 5 2 0');
+  assert.equal(Math.max(...points.map(q=>q.y)),2.5);
+});

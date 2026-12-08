@@ -121,6 +121,7 @@ export function normalizeProject(value){
     for(const key of ['fontSize','strokeWidth','rx','ry','opacity']){
       if(raw[key]!==undefined)node[key]=number(raw[key],undefined,key,0,key==='opacity'?1:MAX_SIZE);
     }
+    if(raw.cornerSmoothing!==undefined)node.cornerSmoothing=number(raw.cornerSmoothing,undefined,'cornerSmoothing',0,1);
     if(raw.raster!==undefined){
       if(type!=='image')throw new TypeError('Image adjustments require a raster layer');
       const raster=object(raw.raster,'Image adjustments');

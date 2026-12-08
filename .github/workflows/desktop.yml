@@ -55,9 +55,9 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth
-          bin="$(find dist -type f -path '*/linux-unpacked/vec2laser-studio' -print -quit)"
-          test -n "$bin"
+          sudo apt-get install -y xvfb xauth ./dist/*.deb
+          bin="$(command -v vec2laser-studio)"
+          test -x "$bin"
           xvfb-run -a "$bin" --desktop-smoke
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

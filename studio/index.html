@@ -21,7 +21,7 @@
         <button data-add="text" title="Add text">T <span>Text</span></button>
         <button data-add="rect" title="Add rectangle">▭ <span>Box</span></button>
         <button data-add="ellipse" title="Add ellipse">◯ <span>Oval</span></button>
-        <button data-add="line" title="Add line">╱ <span>Line</span></button>
+        <button data-add="line" title="Add line">╱ <span>Line</span></button><button data-add="vector" title="Draw vector paths">◇ <span>Vector</span></button>
       </div>
     </section>
     <section class="pane layer-pane" aria-labelledby="layers-heading">
@@ -50,6 +50,11 @@
           <label class="stack">Appearance<select id="mode-prop"><option value="fill">Solid fill</option><option value="outline">Outline</option><option value="both">Fill + outline</option></select></label>
           <div class="fields paint"><label>Fill <input id="fill-prop" type="color"></label><label>Outline <input id="stroke-prop" type="color"></label></div>
         </div>
+        <div id="corner-fields" class="corner-fields" hidden>
+          <div class="section-title"><h3>Corner treatment</h3></div>
+          <div class="fields"><label>Radius (mm)<input id="corner-radius" type="number" min="0" max="1000" step="0.5"></label><label>Smoothing (%)<input id="corner-smoothing" type="number" min="0" max="100" step="5"></label></div>
+        </div>
+        <button id="vector-open" type="button" hidden>✧ Edit SVG elements</button>
         <label id="operation-row" class="stack">Job operation<select id="operation"><option value="engrave">Engrave</option><option value="score">Score outline</option><option value="cut">Cut outline</option><option value="ignore">Skip in job</option></select></label>
         <details id="image-fields" class="image-settings" hidden open><summary>Image adjustments</summary>
           <label>Brightness <input id="brightness" type="range" min="-100" max="100" value="0"><output id="brightness-value">0</output></label>
@@ -115,6 +120,29 @@
     </section>
     <footer><span id="status" role="status" aria-live="polite">Ready</span><span id="board-size"></span><span id="machine-pill" class="offline">● Disconnected</span></footer>
   </main>
+  <dialog id="vector-dialog" aria-labelledby="vector-title">
+    <div class="job-header"><div><p class="eyebrow">01 / ARTWORK</p><h2 id="vector-title">Vector editor</h2></div><button id="vector-cancel" class="round" type="button" aria-label="Close vector editor">×</button></div>
+    <div class="vector-layout">
+      <section class="vector-scene" aria-label="Vector drawing">
+        <div class="vector-toolbar"><button id="vector-draw" type="button" aria-pressed="false">Draw path</button><button id="vector-close-path" type="button" disabled>Close path</button><button id="vector-finish-path" type="button" disabled>Finish path</button></div>
+        <svg id="vector-stage" xmlns="http://www.w3.org/2000/svg" aria-label="Vector canvas"></svg>
+        <p id="vector-status" role="status">Select an element to edit it.</p>
+      </section>
+      <section class="vector-inspector" aria-label="Vector element properties">
+        <label class="stack">Element<select id="vector-elements"></select></label>
+        <div id="vector-properties" hidden>
+          <div id="vector-attributes" class="vector-attributes"></div>
+          <div class="row-buttons"><button id="vector-to-path" type="button">Convert to path</button><button id="vector-delete" type="button">Remove element</button></div>
+          <div id="vector-path-fields" hidden>
+            <label class="stack">Segment or anchor<select id="vector-segment"></select></label>
+            <label id="vector-kind-row" class="stack">Segment type<select id="vector-kind"><option value="L">Straight line</option><option value="Q">Quadratic Bézier</option><option value="C">Cubic Bézier</option><option value="A">Elliptical arc</option></select></label>
+            <div class="fields" id="vector-coordinates"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="dialog-actions"><button id="vector-discard" type="button">Discard changes</button><button id="vector-save" class="primary" type="button">Apply to design</button></div>
+  </dialog>
   <dialog id="job-dialog" aria-labelledby="job-title">
     <div class="job-header"><div><p class="overline">02 / REVIEW &amp; START</p><h2 id="job-title">Review your job</h2></div><button id="job-close" class="round" type="button" aria-label="Close job settings">×</button></div>
     <div class="job-body">
