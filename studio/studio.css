@@ -148,7 +148,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .bench-canvas-note p:not(:empty):not([hidden]){display:inline-block;padding:6px 10px;border-radius:8px;background:var(--panel);margin:2px 0}
 #job-preview [data-pick]{cursor:crosshair}
 #editor{height:100dvh}
-#editor .topbar,#editor footer{padding-left:calc(var(--rail) + 32px)}
+#editor .topbar{padding-left:calc(var(--rail) + 32px)}
 #editor-tools{top:68px;bottom:40px}
 @media(max-width:1000px){body,body.at-workbench{--rail:285px}}
 @media(max-width:720px){
@@ -157,7 +157,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
   #workbench .bench-main{bottom:calc(var(--bench-sheet) + 8px)}
   #workbench-empty{left:0}.canvas-empty-card{padding:12px}.bench-canvas-tools{inset:8px 8px auto auto}
   .bench-canvas-note{inset:auto 8px 4px 8px}
-  #editor .topbar,#editor footer{padding-left:8px}.mobile-tools #editor{height:calc(100dvh - var(--bench-sheet) - 8px)}
+  #editor .topbar{padding-left:8px}.mobile-tools #editor{height:calc(100dvh - var(--bench-sheet) - 8px)}
 }
 #job-preview .bench-picked{filter:drop-shadow(0 0 1.5px #0077fa) drop-shadow(0 0 2px #0077fa)}
 #job-preview .bench-picked[data-pick]>svg{opacity:.94}
@@ -242,7 +242,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .operation-dialog-heading h2{font-size:19px}
 #operation-dialog .fields{margin:14px 0 18px;gap:10px}
 #operation-dialog label{display:grid;gap:4px}
-#editor{grid-template-rows:minmax(0,1fr) auto}
+#editor{grid-template-rows:minmax(0,1fr)}
 #editor-tools{top:16px;bottom:16px}
 .studio-panel-header{display:grid;gap:8px;margin-bottom:8px}
 .studio-name,.studio-document-actions{display:flex;gap:6px;align-items:center}
@@ -351,3 +351,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 #prepare-open.studio-return{top:32px}
 #workspace #vector-tools{top:48px}
 @media(max-width:720px){#workspace #vector-tools{top:73px}}
+
+.studio-status{position:absolute;z-index:2;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(420px,75vw);padding:7px 12px;border:1px solid var(--edge);background:var(--panel);border-radius:8px;box-shadow:var(--shadow);font-size:12px;pointer-events:none}
+.studio-status:empty{opacity:0;padding:0;border:0}
+.canvas-rulers{z-index:1}.canvas-rulers text{fill:var(--ink)}

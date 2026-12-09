@@ -10,6 +10,7 @@ const files=[
   'studio/index.html','studio/app.mjs','studio/io.mjs','studio/job.mjs','studio/raster-outline.mjs',
   'studio/text-outline.mjs','studio/fonts/sans.mjs','studio/fonts/serif.mjs','studio/fonts/mono.mjs','studio/fonts/LICENSE-Liberation.txt',
   'studio/model.mjs','studio/design-vectors.mjs','studio/vector-editor.mjs','studio/vector.mjs',
+  'studio/rulers.mjs','studio/design-masks.mjs','studio/clip-geometry.mjs',
   'studio/studio.css','studio/design-vectors.css','studio/design-vectors.mjs','studio/studio-illustration.svg',
   'studio/examples/ridge.svg','studio/examples/ridge-dawn.jpg'
 ];

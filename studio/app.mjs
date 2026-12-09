@@ -40,7 +40,13 @@ const iconPaths={
 };
 function icon(name){const el=svg('svg',{viewBox:'0 0 24 24',width:16,height:16,'aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round'});el.append(svg('path',{d:iconPaths[name]}));return el;}
 function iconButton(name,label){const b=html('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.append(icon(name));return b;}
-function status(msg){$('status').textContent=msg;$('bench-status').textContent=msg;}
+let studioStatusTimer;
+function status(msg){
+  $('bench-status').textContent=msg;
+  $('status').textContent=atBench()?'':msg;
+  clearTimeout(studioStatusTimer);
+  studioStatusTimer=setTimeout(()=>{$('status').textContent='';},4200);
+}
 const addsToSelection=e=>e.ctrlKey||e.metaKey||e.shiftKey;
 const atBench=()=>document.body.classList.contains('at-workbench');
 function changeWorkspace(workbench,writeHistory=true){
@@ -215,7 +221,6 @@ function draw(){
   for(const key of ['paper','grid-cover'])attrs($(key),{width:w,height:h});
   set($('grid-cover'),'display',$('show-grid').checked?'inline':'none');
   $('canvas-hint').hidden=store.doc.items.length>0||stage.classList.contains('pen-active');
-  $('board-size').textContent=`${w} × ${h} mm`;
   // Reuse rendered nodes during pan, zoom and selection changes.
   if(renderedDoc!==store.doc||gesture?.kind==='scale'||gesture?.nodes?.some(n=>n.id===designScope().parents.at(-1)?.clipSource)){
     artwork.replaceChildren(...store.doc.items.map(n=>paintNode(n,true)).filter(Boolean));
@@ -1045,9 +1050,8 @@ function updateMachine(s){
   if(s.status==='running'&&lastMachineStatus===s.status&&now-lastMachineProgress<45)return;
   const stateChanged=lastMachineStatus!==s.status;
   lastMachineStatus=s.status;lastMachineProgress=now;
-  const live=s.transport==='serial', desc=s.controller?.state;
+  const live=s.transport==='serial';
   paintProfile(live?s.settings:null);
-  $('machine-pill').textContent=s.transport?'● GRBL'+(desc?' · '+desc:''):'● Disconnected';
   const wp=s.controller?.workPosition;
   if(live&&stateChanged&&s.status==='ready')$('bench-connection').open=true;
   $('job-machine-state').textContent=(s.message||'Disconnected')+(s.settings?' · S max '+s.settings.maxPower:'')+

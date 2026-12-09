@@ -19,3 +19,17 @@ test('machine actions in the hosted interface never change the disconnected stat
   assert.equal(machine.state.transport,null);
   assert.equal(machine.state.status,'disconnected');
 });
+
+test('the published browser bundle resolves every relative editor import',async()=>{
+  const entry=new URL('../dist/demo/studio/app.mjs',import.meta.url),seen=new Set();
+  async function visit(file){
+    if(seen.has(file.href))return;
+    seen.add(file.href);
+    const code=await readFile(file,'utf8');
+    for(const [,path] of code.matchAll(/\bfrom\s*['"](\.[^'"]+)['"]/g))await visit(new URL(path,file));
+  }
+  await visit(entry);
+  for(const name of ['rulers.mjs','design-masks.mjs','clip-geometry.mjs']){
+    assert.ok(seen.has(new URL(name,entry).href),name);
+  }
+});
