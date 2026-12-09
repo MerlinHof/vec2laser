@@ -129,7 +129,7 @@
         <div id="workbench-empty" class="job-empty">
           <div class="canvas-empty-card"><span class="eyebrow">LASER WORKBENCH</span><h2>Start with artwork</h2><p>Drop an image or SVG onto the canvas, or draw in Design Studio.</p><div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Open sample</button></div></div>
         </div>
-        <div class="bench-canvas-tools"><button type="button" id="bench-pan" aria-pressed="false" title="Drag to pan · hold Space for temporary pan">Pan</button><button type="button" id="bench-frame" aria-pressed="false">Outline</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output></div>
+        <div class="bench-canvas-tools"><button type="button" id="bench-pan" aria-pressed="false" title="Drag to pan · hold Space for temporary pan">Pan</button><button type="button" id="bench-frame" aria-pressed="false">Outline</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output><button id="open-studio" data-action="design">Design Studio <span aria-hidden="true">↗</span></button></div>
         <div class="bench-canvas-note"><p id="job-notice" role="status" hidden></p><p class="bench-status" id="bench-status" role="status"></p></div>
       </section>
       <aside class="job-form" aria-label="Workbench controls">
@@ -148,7 +148,6 @@
             <details id="bench-export"><summary>Downloads</summary><div class="popup"><button data-action="save">Download project</button><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
             <button data-action="new">New</button>
           </div>
-          <button id="open-studio" data-action="design">Open Design Studio <span aria-hidden="true">↗</span></button>
         </section>
         </div>
         <div id="panel-operations" role="tabpanel" aria-labelledby="tab-operations" hidden>

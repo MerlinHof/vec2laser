@@ -198,3 +198,5 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 #workbench .job-metrics span{border:0;padding:0 4px;font-variant-numeric:tabular-nums}
 #workbench:not(.has-artwork) #panel-operations:before{content:'Add artwork to assign operations.';color:var(--muted);font-size:12px}
 #workbench #job-preview [data-preview-kind=vector]{shape-rendering:geometricPrecision}
+.bench-canvas-tools #open-studio{width:auto;margin:0 0 0 3px;display:inline-flex;align-items:center;gap:5px;background:var(--soft);border-color:var(--edge)}
+@media(max-width:440px){.bench-canvas-tools{gap:3px}.bench-canvas-tools button{padding:6px}.bench-canvas-tools #open-studio{margin-left:0}}
