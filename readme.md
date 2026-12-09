@@ -10,7 +10,7 @@ Design artwork and prepare laser jobs in one desktop app for GRBL 1.1 USB contro
 | :--- | :--- | :--- |
 | [Apple Silicon](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-mac-arm64.dmg) · [Intel](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-mac-x64.dmg) | [Windows x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-win-x64.exe) | [Debian / Ubuntu x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-linux-amd64.deb) |
 
-**Desktop downloads: v0.10.0.** The v0.11.0 installers will appear here after packaging. [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/SHA256SUMS.txt)
+**Desktop downloads: v0.10.0.** The v0.11.1 installers will appear here after packaging. [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/SHA256SUMS.txt)
 
 The Mac and Windows packages aren't signed for public distribution. If your system blocks installation, use the browser preview or the local browser option below rather than disabling security protections.
 
