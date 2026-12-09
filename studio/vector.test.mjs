@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parsePath,serializePath,pathHandles,roundedRectPath,MAX_PATH_SEGMENTS} from './vector.mjs';
+import {parsePath,serializePath,pathHandles,roundedRectPath,straightCornerIndexes,MAX_PATH_SEGMENTS} from './vector.mjs';
 
 test('canonicalizes relative paths, multiple move pairs, horizontal and vertical segments',()=>{
   assert.equal(serializePath(parsePath('m10,10 5 6 h-5 v2 z m2 3')), 'M 10 10 L 15 16 L 10 16 L 10 18 Z M 12 13');
@@ -64,4 +64,17 @@ test('rounding makes tangent cubic corners without consuming short edges',async(
   assert(soft.every(({values})=>values.every((v,i)=>v>=0&&v<=(i%2?3:6))));
   const open=roundPolyline(parsePath('M0 0 L10 0 L10 10'),2,.5);
   assert.deepEqual(open[0].values,[0,0]);assert.deepEqual(open.at(-1).values,[10,10]);
+});
+
+test('individual corner radii round separate anchors and preserve explicitly sharp ones',async()=>{
+  const {roundPolyline}=await import('./vector.mjs');
+  const src=parsePath('M0 0 H40 V40 H0 Z');
+  assert.deepEqual(straightCornerIndexes(src),[0,1,2,3]);
+  const rounded=roundPolyline(src,4,0,i=>({0:0,1:2,2:7})[i]);
+  assert.deepEqual(rounded.filter(c=>c.type==='C').map(c=>c.values.slice(-2).map(Math.round)),[
+    [40,2],[33,40],[0,36]
+  ]);
+  assert.equal(serializePath(rounded).startsWith('M 0 0 L 38 0'),true);
+  assert.deepEqual(straightCornerIndexes(parsePath('M0 0 L10 0 L10 10 M20 20 H30 V30')),[1,4]);
+  assert.deepEqual(straightCornerIndexes(parsePath('M0 0 L5 0 L10 0')),[]);
 });

@@ -133,15 +133,41 @@ C ${x} ${y+r-h} ${x+r-h} ${y} ${x+r} ${y} Z`;
 
 // Round only straight-to-straight corners. Scale the trim on short edges so
 // adjacent corners never consume or reverse the connecting segment.
-export function roundPolyline(commands,radius,smoothing=0){
-  if(!Number.isFinite(radius)||radius<=0)throw Error('Enter a positive corner radius.');
+export function straightCornerIndexes(commands){
+  const found=[];let indices=[];
+  function flush(close){
+    if(close&&indices.length>1){
+      const a=commands[indices[0]].values,b=commands[indices.at(-1)].values;
+      if(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-8)indices.pop();
+    }
+    const n=indices.length;
+    for(const [i,index] of indices.entries()){
+      if(n<3||(!close&&(i===0||i===n-1)))continue;
+      const p=commands[index].values,a=commands[indices[(i+n-1)%n]].values,b=commands[indices[(i+1)%n]].values;
+      const da=Math.hypot(a[0]-p[0],a[1]-p[1]),db=Math.hypot(b[0]-p[0],b[1]-p[1]);
+      if(da<1e-8||db<1e-8)continue;
+      const cos=((a[0]-p[0])*(b[0]-p[0])+(a[1]-p[1])*(b[1]-p[1]))/(da*db);
+      if(Math.abs(cos)<.99999)found.push(index);
+    }
+    indices=[];
+  }
+  if(!commands?.every(c=>['M','L','Z'].includes(c.type)))return found;
+  for(const [index,c] of commands.entries()){
+    if(c.type==='M')flush(false);
+    if(c.type==='Z')flush(true);else indices.push(index);
+  }
+  flush(false);return found;
+}
+
+export function roundPolyline(commands,radius,smoothing=0,radiusAt=null){
+  if(!Number.isFinite(radius)||radius<0||(!radiusAt&&radius===0))throw Error('Enter a positive corner radius.');
   if(!commands.length||commands.some(c=>!['M','L','Z'].includes(c.type)))throw Error('Select a path made of straight segments to round its corners.');
   const result=[];
-  let points=[],count=0;
+  let points=[],indices=[],count=0;
   const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   function flush(close){
-    if(close&&points.length>1&&length(points[0],points.at(-1))<1e-8)points.pop();
+    if(close&&points.length>1&&length(points[0],points.at(-1))<1e-8){points.pop();indices.pop();}
     const n=points.length;if(!n)return;
     const corners=points.map((p,i)=>{
       if(n<3||!close&&(i===0||i===n-1))return null;
@@ -150,7 +176,9 @@ export function roundPolyline(commands,radius,smoothing=0){
       const cos=((a[0]-p[0])*(b[0]-p[0])+(a[1]-p[1])*(b[1]-p[1]))/(da*db);
       if(Math.abs(cos)>=.99999)return null;
       const angle=Math.acos(Math.max(-1,Math.min(1,cos)));
-      const trim=Math.min(radius/Math.tan(angle/2),da*.499,db*.499);
+      const requested=radiusAt?.(indices[i])??radius;
+      if(!(requested>0))return null;
+      const trim=Math.min(requested/Math.tan(angle/2),da*.499,db*.499);
       const entry=lerp(p,a,trim/da),exit=lerp(p,b,trim/db);
       return {entry,exit,control:Math.min(.92,Math.tan((Math.PI-angle)/4)*4/3*Math.tan(angle/2)+.18*smoothing)};
     });
@@ -166,9 +194,12 @@ export function roundPolyline(commands,radius,smoothing=0){
       }
     }
     if(close)result.push({type:'Z',values:[]});
-    points=[];
+    points=[];indices=[];
   }
-  for(const c of commands){if(c.type==='M'){flush(false);points.push(c.values);}else if(c.type==='L')points.push(c.values);else flush(true);}
+  for(const [index,c] of commands.entries()){
+    if(c.type==='M')flush(false);
+    if(c.type==='Z')flush(true);else{points.push(c.values);indices.push(index);}
+  }
   flush(false);
   if(!count)throw Error('No eligible corners were found.');
   return result;

@@ -114,3 +114,10 @@ test('project operation settings survive JSON and reject invalid numbers',()=>{
   d.operations.cut.passes=2.5;
   assert.throws(()=>normalizeProject(d),/whole number/);
 });
+
+test('editable SVG corner overrides survive normalization and reject malformed values',()=>{
+  const svg={id:'a',type:'svg',src:'data:image/svg+xml;base64,c3Zn',cornerRadii:{'0.1':2.5,'1.2':0}};
+  assert.deepEqual(make([svg]).items[0].cornerRadii,{'0.1':2.5,'1.2':0});
+  assert.throws(()=>make([{...svg,cornerRadii:{impossible:3}}]),/Invalid corner reference/);
+  assert.throws(()=>make([{...svg,cornerRadii:{'0.1':-3}}]),/Invalid individual corner radius/);
+});

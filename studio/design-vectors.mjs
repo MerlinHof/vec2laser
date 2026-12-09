@@ -1,4 +1,4 @@
-import {pathHandles,serializePath} from './vector.mjs';
+import {pathHandles,serializePath,straightCornerIndexes} from './vector.mjs';
 import {pathToArtwork,updateVectorPath,roundVectorSource,vectorElements,vectorGeometry} from './vector-editor.mjs';
 
 export function commandsFromPen(points,closed=false){
@@ -85,6 +85,13 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,penCoords=coords
           const p=world(matrix,c.values.slice(active.point,active.point+2));
           for(const [id,k] of [['point-x','x'],['point-y','y']])if(document.activeElement!==$(id))$(id).value=Math.round(p[k]*1000)/1000;
         }
+        const isCorner=active.point===c.values.length-2&&straightCornerIndexes(commands).includes(active.index);
+        $('point-corner-row').hidden=!isCorner;
+        const field=$('point-corner-radius');
+        if(isCorner&&document.activeElement!==field){
+          field.placeholder=String(sameNode().rx??0);
+          field.value=sameNode().cornerRadii?.[edit.index+'.'+active.index]??'';
+        }
         $('point-add').disabled=!incoming(commands,active.index)||!['L','Q','C'].includes(c.type);
         $('point-delete').disabled=active.point!==c.values.length-2||['M','Z'].includes(c.type)||commands.filter(c=>c.type!=='M'&&c.type!=='Z').length<2;
       }else {$('point-controls').hidden=true;}
@@ -125,22 +132,47 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,penCoords=coords
     initializeMode(null);
     add(shape,close);focusCanvas();
   }
-  function save(commands){
+  function rebuild(el,source){
+    el.src=roundVectorSource(source,el.rx??0,el.cornerSmoothing??0,el.w,el.h,el.cornerRadii);
+    if(el.rx||el.vectorBase||el.cornerRadii)el.vectorBase=source;
+  }
+  function save(commands,changeIndices){
     const n=sameNode();
     if(!n)return;
     const source=updateVectorPath(n.vectorBase??n.src,edit.index,commands);
     change(n.id,el=>{
-      el.src=el.rx?roundVectorSource(source,el.rx,el.cornerSmoothing??0,el.w,el.h):source;
-      if(el.rx||el.vectorBase)el.vectorBase=source;
+      if(changeIndices&&el.cornerRadii){
+        const eligible=new Set(straightCornerIndexes(commands));
+        el.cornerRadii=Object.fromEntries(Object.entries(el.cornerRadii).flatMap(([key,radius])=>{
+          const [path,point]=key.split('.').map(Number);
+          if(path!==edit.index)return [[key,radius]];
+          const next=changeIndices(point);
+          return eligible.has(next)?[[path+'.'+next,radius]]:[];
+        }));
+        if(!Object.keys(el.cornerRadii).length)delete el.cornerRadii;
+      }
+      rebuild(el,source);
     });
   }
+  $('point-corner-radius').onchange=e=>{
+    const n=sameNode(),field=e.target;
+    if(!n||!edit||!active||$('point-corner-row').hidden||!field.checkValidity())return;
+    const value=field.valueAsNumber, key=edit.index+'.'+active.index;
+    try{change(n.id,el=>{
+      const source=el.vectorBase??el.src;
+      const radii={...el.cornerRadii};
+      if(field.value==='')delete radii[key];else radii[key]=value;
+      if(Object.keys(radii).length)el.cornerRadii=radii;else delete el.cornerRadii;
+      rebuild(el,source);
+    });}catch(error){status(error.message);}
+  };
   function trimPoint(){
     if(!edit||!active||$('point-delete').disabled)return false;
     const commands=clone(geometry(sameNode())[edit.index]);
     commands.splice(active.index,1);
     // Keep every subpath drawable and avoid dangling closes.
     if(commands.some((c,i)=>c.type==='M'&&(!commands[i+1]||['M','Z'].includes(commands[i+1].type))))return false;
-    active=null;try{save(commands);}catch(e){status(e.message);}
+    const removed=active.index;active=null;try{save(commands,i=>i===removed?-1:i-(i>removed));}catch(e){status(e.message);}
     return true;
   }
   $('point-delete').onclick=trimPoint;
@@ -149,7 +181,7 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,penCoords=coords
     const split=splitVectorCommand(geometry(sameNode())[edit.index],active.index);
     if(!split)return;
     active.point=split[active.index].values.length-2;
-    try{save(split);}catch(e){status(e.message);}
+    const inserted=active.index;try{save(split,i=>i+(i>=inserted));}catch(e){status(e.message);}
   };
   function move(commands,index,point,x,y){
     const values=commands[index].values,[dx,dy]=[x-values[point],y-values[point+1]],c=commands[index],after=commands[index+1];
@@ -279,6 +311,6 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,penCoords=coords
   }
   return {sync,paint,down,move:movePointer,end,key,cancel,finishForHandoff,pen:penMode,edit:editMode,roundable(n){
     // Avoid parsing an unchanged SVG on every inspector redraw.
-    return n?.type==='svg'&&geometry(n).some(c=>c?.length>2&&c.every(({type})=>['M','L','Z'].includes(type)));
+    return n?.type==='svg'&&geometry(n).some(c=>straightCornerIndexes(c).length>0);
   }};
 }

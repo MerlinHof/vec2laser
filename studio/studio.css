@@ -93,7 +93,6 @@ body.at-workbench #editor,body.at-workbench #editor-tools{display:none!important
 #bench-layers{list-style:none;padding:0;margin:6px 0;max-height:200px;overflow:auto}#bench-layers label{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:7px;margin:3px 0;font-size:12px}#bench-layers label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bench-layers select{font-size:12px;padding:4px}
 #workbench:not(.has-artwork) .job-form,#workbench:not(.has-artwork) .job-metrics{display:none}
 #workbench:not(.has-artwork) .bench-layout{grid-template-columns:minmax(0,1fr);max-width:1060px}
-#workbench:not(.has-artwork) #job-preview>rect{fill:none;stroke:none}
 .bench-next{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 4px;margin-top:8px}.bench-next strong{font-size:15px}.bench-next p{margin:2px 0 0;font-size:12px;color:var(--muted)}
 .job-empty>h2{font-size:clamp(25px,4vw,36px)}.job-empty-actions button{min-height:42px}
 @media(max-width:500px){.bench-next{flex-wrap:wrap}}
@@ -323,3 +322,33 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 #editor-tools .layer [data-expand] svg{width:12px}
 #editor-tools .layer [data-expand][aria-expanded=true] svg{transform:rotate(90deg)}
 .group-back:not([hidden]){display:block;width:100%;margin-bottom:5px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.studio-panel-header{display:flex;align-items:center;gap:6px}
+.studio-panel-header #project-name{min-width:0;flex:1;font-weight:720}
+.studio-panel-header #export-menu{flex:none}
+.studio-panel-header .undo-controls{flex:none}
+#editor-tools .tools{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+#editor-tools .tools button{padding-inline:1px}
+#editor-tools .tools button svg{vertical-align:middle}
+.selection-member{fill:none;stroke:#27775d;stroke-width:1.55;pointer-events:none;vector-effect:non-scaling-stroke}
+#editor-tools .layer{position:relative;grid-template-columns:19px 16px minmax(0,1fr) 28px 28px}
+#editor-tools .layer [data-design-grip]{display:grid;place-items:center;cursor:grab;color:var(--muted);touch-action:none;padding:0;min-height:32px}
+#editor-tools .layer [data-design-grip]:disabled{cursor:default}
+#editor-tools .layer-dragging [data-design-grip]{cursor:grabbing}
+#editor-tools .layer-dragging{opacity:.55}
+#editor-tools .layer:is(.layer-insert-before,.layer-insert-after)::after{content:'';position:absolute;inset-inline:0;height:2px;background:var(--blue);pointer-events:none;z-index:1}
+#editor-tools .layer-insert-before::after{top:-3px}
+#editor-tools .layer-insert-after::after{bottom:-3px}
+/* Canvas artwork uses the same surface, grid and frame in both workspaces. */
+#stage .canvas-paper,#job-preview .canvas-paper{fill:#fff;stroke:var(--edge);stroke-width:1;vector-effect:non-scaling-stroke;filter:drop-shadow(0 3px 9px #0f241d2a)}
+.canvas-rulers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--muted)}
+.canvas-rulers text{fill:currentColor;font:500 10px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.canvas-rulers .ruler-units{font-weight:700}
+.ruler-fill{fill:var(--panel)}
+.ruler-track,.ruler-ticks{fill:none;stroke:currentColor;stroke-width:1}
+.ruler-track{stroke:var(--edge)}
+.ruler-ticks{stroke-opacity:.55}
+#prepare-open.studio-return{top:32px}
+#workspace #vector-tools{top:48px}
+@media(max-width:720px){#workspace #vector-tools{top:73px}}
+.bench-mask-notice{margin:0 0 10px;padding:8px 10px;border:1px solid var(--edge);background:var(--soft);border-radius:8px;font-size:12px}

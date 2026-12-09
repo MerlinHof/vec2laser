@@ -1,5 +1,5 @@
 import {sanitizeSVG} from './io.mjs';
-import {parsePath,serializePath,individualSegments,roundPolyline,roundedRectPath} from './vector.mjs';
+import {parsePath,serializePath,individualSegments,roundPolyline,straightCornerIndexes,roundedRectPath} from './vector.mjs';
 
 const NS='http://www.w3.org/2000/svg';
 function asURI(xml){
@@ -132,15 +132,15 @@ export function vectorGeometry(src){
     try{return elementCommands(node);}catch{return null;}
   });
 }
-const roundable=commands=>commands?.length>2&&commands.every(({type})=>['M','L','Z'].includes(type));
+const roundable=commands=>straightCornerIndexes(commands).length>0;
 export function vectorCanRound(src){
   return vectorGeometry(src).some(roundable);
 }
-export function roundVectorSource(source,radius,smoothing,nodeW,nodeH){
-  if(!radius)return source;
+export function roundVectorSource(source,radius,smoothing,nodeW,nodeH,overrides){
+  if(!radius&&!Object.values(overrides??{}).some(r=>r>0))return source;
   const root=readSVG(source);
   const vw=Number(root.getAttribute('width')),vh=Number(root.getAttribute('height'));
-  for(const el of vectorElements(root)){
+  for(const [index,el] of vectorElements(root).entries()){
     try{
       const commands=elementCommands(el);
       if(!roundable(commands))continue;
@@ -159,7 +159,8 @@ export function roundVectorSource(source,radius,smoothing,nodeW,nodeH){
       const localScale=Math.max(Math.hypot(matrix.a,matrix.b),Math.hypot(matrix.c,matrix.d))*
         Math.min(vw/box[2],vh/box[3])*factor;
       if(!(localScale>0))continue;
-      replacePath(el,roundPolyline(commands,radius/localScale,smoothing));
+      replacePath(el,roundPolyline(commands,radius/localScale,smoothing,i=>
+        (overrides?.[index+'.'+i]??radius)/localScale));
     }catch{/* Leave ineligible SVG elements unchanged. */}
   }
   return encode(root);

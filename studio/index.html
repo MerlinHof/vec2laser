@@ -13,13 +13,11 @@
 <body class="at-workbench">
   <aside id="editor-tools" class="sidebar" aria-label="Project and object controls">
     <div class="studio-panel-header">
-      <div class="studio-name"><input id="project-name" aria-label="Project name" maxlength="120"><button id="tools-close" class="studio-icon" aria-label="Close design tools">×</button></div>
-      <div class="studio-document-actions">
-        <details id="export-menu"><summary>File</summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
-        <div class="undo-controls"><button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button></div>
-      </div>
+      <details id="export-menu"><summary>File</summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
+      <input id="project-name" aria-label="Project name" maxlength="120">
+      <div class="undo-controls"><button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button></div>
+      <button id="tools-close" class="studio-icon" aria-label="Close design tools">×</button>
     </div>
-    <div class="project-actions"><button data-action="import" title="Import artwork (Ctrl/⌘ O)">＋ Import artwork</button></div>
     <input id="import-file" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.bmp" multiple hidden>
     <input id="open-file" type="file" accept=".json,.vec2laser" hidden>
     <section class="pane" aria-labelledby="create-heading">
@@ -29,13 +27,14 @@
         <button data-add="rect" title="Add rectangle">▭ <span>Box</span></button>
         <button data-add="ellipse" title="Add ellipse">◯ <span>Oval</span></button>
         <button data-add="line" title="Add line">╱ <span>Line</span></button><button data-add="vector" type="button" aria-pressed="false" title="Pen (P)">◇ <span>Pen</span></button>
+        <button data-action="import" title="Import image or SVG (Ctrl/⌘ O)" aria-label="Import image or SVG"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 5 5 3-3 5 5"/><circle cx="16" cy="8" r="1"/></svg><span>Image</span></button>
       </div>
     </section>
     <section class="pane layer-pane" aria-labelledby="layers-heading">
       <div class="section-title"><h2 id="layers-heading">Layers</h2><span id="layer-count" class="quiet"></span></div>
-      <button id="group-back" type="button" class="group-back" hidden>‹ <span id="group-path"></span></button>
       <ul id="layers"></ul>
-      <div class="row-buttons" aria-label="Layer order"><button data-action="raise">↑ Raise</button><button data-action="lower">↓ Lower</button><button data-action="group">Group</button><button data-action="ungroup">Ungroup</button><button data-action="duplicate">Duplicate</button><button data-action="delete">Delete</button></div>
+      <div class="row-buttons" aria-label="Layer actions"><button data-action="group">Group</button><button data-action="ungroup">Ungroup</button><button data-action="duplicate">Duplicate</button><button data-action="delete">Delete</button></div>
+      <div class="row-buttons" aria-label="Clipping masks"><button type="button" data-action="mask" title="Clip selected layers to the frontmost rectangle or ellipse">Use as mask</button><button type="button" data-action="unmask">Release mask</button></div>
     </section>
     <section class="pane inspector" aria-labelledby="selection-heading">
       <div class="section-title"><h2 id="selection-heading">Inspector</h2><span class="quiet" id="selection-count"></span></div>
@@ -66,6 +65,7 @@
         <div id="point-controls" hidden>
           <div class="section-title"><h3>Vector point</h3></div>
           <div class="fields"><label>X (mm) <input id="point-x" type="number" step=".1"></label><label>Y (mm) <input id="point-y" type="number" step=".1"></label></div>
+          <label id="point-corner-row" class="stack" hidden>Corner radius (mm)<input id="point-corner-radius" type="number" min="0" max="1000" step="any" title="Leave blank to use the layer radius"></label>
           <div class="row-buttons"><button id="point-add" type="button">Split segment</button><button id="point-delete" type="button">Remove point</button></div>
         </div>
         <details id="image-fields" class="image-settings" hidden open><summary>Image adjustments</summary>
@@ -88,7 +88,7 @@
       <button id="prepare-open" class="studio-return" type="button">‹ Workbench</button>
       <svg id="stage" xmlns="http://www.w3.org/2000/svg" aria-label="Artwork on the design board" tabindex="0">
         <defs><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#90a5bb" stroke-opacity=".33" stroke-width=".28"></path></pattern></defs>
-        <rect id="paper" fill="#ffffff"></rect><rect id="grid-cover" fill="url(#grid)" pointer-events="none"></rect>
+        <rect id="paper" class="canvas-paper"></rect><rect id="grid-cover" fill="url(#grid)" pointer-events="none"></rect>
         <g id="art"></g><g id="job-overlay" pointer-events="none"></g><g id="selection"></g>
       </svg>
       <div class="empty-board" id="canvas-hint"><span class="empty-icon" aria-hidden="true">↥</span><strong>Add something to the board</strong><span>Drop an image or SVG here, or start with text.</span><div><button data-action="import" class="primary">Import artwork</button> <button data-add="text">Add text</button></div></div>
@@ -98,8 +98,7 @@
         <button id="pen-finish" type="button" hidden>Finish path</button>
         <button id="pen-cancel" type="button" aria-label="Exit vector tool">Done</button>
       </div>
-      <div id="preview-badge" class="canvas-hint" hidden>Clean preview <button data-action="preview">Exit</button></div>
-      <div class="view-tools" aria-label="Canvas controls"><button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button><button data-action="preview" aria-pressed="false">Clean view</button><button data-action="out" aria-label="Zoom out">−</button><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
+      <div class="view-tools" aria-label="Canvas controls"><button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button><button data-action="out" aria-label="Zoom out">−</button><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
     </section>
     <footer><span id="status" role="status" aria-live="polite">Ready</span><span id="board-size"></span><span id="machine-pill" class="offline">● Disconnected</span></footer>
   </main>
@@ -116,6 +115,7 @@
       <aside class="job-form" aria-label="Workbench controls">
         <div class="bench-rail-scroll">
         <header class="bench-brand"><span class="mark" aria-hidden="true">✦</span><div><p>VEC2LASER <span id="mode-label" hidden>· WEB</span></p><h1 id="job-title">Workbench</h1></div></header>
+        <p id="bench-mask-notice" class="bench-mask-notice" role="status" hidden></p>
         <div class="bench-tabs" role="tablist" aria-label="Workbench sidebar">
           <button type="button" id="tab-project" role="tab" aria-controls="panel-project" aria-selected="true">Project</button>
           <button type="button" id="tab-operations" role="tab" aria-controls="panel-operations" aria-selected="false" tabindex="-1">Operations</button>

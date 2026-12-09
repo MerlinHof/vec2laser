@@ -105,6 +105,11 @@ export function normalizeProject(value){
       node.baseW=number(raw.baseW,node.w,'group base width',MIN_SIZE);
       node.baseH=number(raw.baseH,node.h,'group base height',MIN_SIZE);
       node.children=raw.children.map(child=>normalizeNode(child,depth+1));
+      if(raw.clipSource!==undefined){
+        if(!node.children.some(child=>child.id===raw.clipSource&&['rect','rectangle','ellipse','circle'].includes(child.type)))
+          throw new TypeError('Invalid design mask shape');
+        node.clipSource=raw.clipSource;
+      }
     }
     for(const key of ['src','d','points']){
       if(raw[key]===undefined)continue;
@@ -143,6 +148,15 @@ export function normalizeProject(value){
     if(type==='text'||raw.font!==undefined)node.font=string(raw.font,'sans-serif','font',200);
     for(const key of ['fontSize','strokeWidth','rx','ry','opacity']){
       if(raw[key]!==undefined)node[key]=number(raw[key],undefined,key,0,key==='opacity'?1:MAX_SIZE);
+    }
+    if(raw.cornerRadii!==undefined){
+      if(type!=='svg')throw new TypeError('Individual corner radii require editable SVG artwork');
+      const entries=Object.entries(object(raw.cornerRadii,'individual corner radii'));
+      if(entries.length>12000)throw new TypeError('Too many individual corner radii');
+      node.cornerRadii=Object.fromEntries(entries.map(([key,value])=>{
+        if(!/^\d{1,5}\.\d{1,5}$/.test(key))throw new TypeError('Invalid corner reference');
+        return [key,number(value,undefined,'individual corner radius',0,1000)];
+      }));
     }
     if(raw.cornerSmoothing!==undefined)node.cornerSmoothing=number(raw.cornerSmoothing,undefined,'cornerSmoothing',0,1);
     if(raw.raster!==undefined){
@@ -326,7 +340,11 @@ export function duplicate(doc,ids,dx=5,dy=5){
   const set=idSet(ids),duplicated=[];
   const renew=node=>{
     node.id=uid();
-    if(node.children)node.children.forEach(renew);
+    if(node.children){
+      const shape=node.children.find(child=>child.id===node.clipSource);
+      node.children.forEach(renew);
+      if(shape)node.clipSource=shape.id;
+    }
   };
   doc.items=doc.items.flatMap(node=>{
     if(!set.has(node.id))return[node];
