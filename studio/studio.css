@@ -294,3 +294,13 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .bench-layer-number{text-align:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bench-categories .operation-row button[data-category]::before{width:9px;height:9px;flex:0 0 9px;margin:0 2px 0 0;border:0;border-radius:50%;background:var(--category);align-self:center}
 .bench-categories .operation-row button[data-category=ignore]::before{background:none;border:1.5px solid var(--category)}
+
+/* These panels float above the canvas. Keep their content width fixed when
+   overflow changes, including on Windows with classic (non-overlay) bars. */
+#workbench .job-form,#editor-tools,#bench-layers,#layers,#job-warnings,dialog{
+  scrollbar-gutter:stable;
+  scrollbar-width:none;
+}
+#workbench .job-form::-webkit-scrollbar,#editor-tools::-webkit-scrollbar,
+#bench-layers::-webkit-scrollbar,#layers::-webkit-scrollbar,
+#job-warnings::-webkit-scrollbar,dialog::-webkit-scrollbar{display:none}
