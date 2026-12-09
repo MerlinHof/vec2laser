@@ -107,3 +107,10 @@ test('round-trips validated appearance, stroke width and multi-megabyte embedded
   assert.throws(()=>make([{...svg,src:'https://example.com/image.svg'}]));
   assert.throws(()=>make([{...styled,appearance:'arbitrary'}]));
 });
+
+test('project operation settings survive JSON and reject invalid numbers',()=>{
+  const d=blank();d.operations={cut:{feed:300,power:450,passes:2},engrave:{spacing:.15}};
+  assert.deepEqual(normalizeProject(JSON.stringify({version:1,doc:d})).operations,d.operations);
+  d.operations.cut.passes=2.5;
+  assert.throws(()=>normalizeProject(d),/whole number/);
+});

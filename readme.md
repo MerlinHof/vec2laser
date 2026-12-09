@@ -10,7 +10,7 @@ Design artwork and prepare laser jobs in one app, with a separate workspace for 
 | :--- | :--- | :--- |
 | [Apple Silicon (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-mac-arm64.dmg) · [Intel (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-mac-x64.dmg) | [Windows x64 (.exe)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-win-x64.exe) | [Debian / Ubuntu x64 (.deb)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-linux-amd64.deb) |
 
-**Current installers: v0.7.0.** These are the full desktop apps, including the Workbench, Design Studio, and USB support. No Python required. [SHA-256 checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/SHA256SUMS.txt)
+**Linked installers: v0.7.0.** The 0.8 canvas-first Workbench is newer than these downloads until the new packages publish. These are the full desktop apps, including the Workbench, Design Studio, and USB support. No Python required. [SHA-256 checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/SHA256SUMS.txt)
 
 The Mac and Windows installers aren't signed for public distribution. If your system blocks the app, use the online demo or the local browser option below rather than disabling security protections.
 
@@ -20,11 +20,13 @@ The Mac and Windows installers aren't signed for public distribution. If your sy
 2. **Design Studio** is where you draw shapes, lay out text and images, and edit SVG paths. Open it from the Workbench. Go back to job setup when you're done; you don't need to export and re-import your design.
 3. **Preview job** shows the planned toolpath. Use **Simulate job** to try it without a device. For hardware, choose **Connect via USB** and check your material settings and physical setup before starting.
 
-In the Workbench, assign **Engrave**, **Score**, **Cut**, or **Skip** beside each layer. For a simple SVG with multiple paths or shapes, **Separate SVG elements** makes each its own layer. The separated layers start as Skip until assigned. Open **Engrave, Score & Cut settings** to set each operation’s speed, output, and passes, plus line spacing for engraving. Engraving and scoring run before cutting.
+In the Workbench, click the canvas in **Objects** mode to select a group, or switch to **Paths** to select its children. **Shift-click** selects more than one. Assign red **Cut**, blue **Engrave**, green **Score** (line engraving), or dotted **Skip**. For simple imports, **Separate selected SVG** makes the SVG primitives independently selectable. **Separate path segments** turns an outlined path into individual open strokes; those strokes start skipped. Live text remains editable and engraves as a label. For individual letter strokes, use SVG text already converted to paths.
 
-![Laser Workbench showing the job preview and setup sidebar](docs/images/split-workbench.webp)
+**Operation settings** stores independent speed, output, passes, and engraving line spacing with the project. **Machine settings** shows detected controller information and lets you set the project's work area. **Outline preview** draws the overall bounds on screen; it does not move or fire the machine. Use **Downloads → Download project** to keep an editable copy.
 
-![A vector path open in the Design Studio's SVG editor](docs/images/studio-vector.webp)
+![Canvas-first Workbench showing the floating operations and project sidebar](docs/images/canvas-workbench.webp)
+
+![Design Studio with its floating layers and design tools](docs/images/canvas-design.webp)
 
 Design Studio supports SVG, PNG, JPEG, WebP, GIF and BMP imports. Draw or edit Bézier curves and elliptical arcs, group and align objects, set rounded corners and smoothing, and adjust image contrast or threshold. Save a `.vec2laser` file to retain editable layers, or export SVG or PNG artwork. Complex SVG filters, clipping, and CSS styling don't always round-trip.
 

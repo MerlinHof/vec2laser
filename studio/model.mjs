@@ -134,10 +134,23 @@ export function normalizeProject(value){
     if(raw.hidden!==undefined){if(typeof raw.hidden!=='boolean')throw new TypeError('Invalid visibility');node.hidden=raw.hidden;}
     return node;
   }
+  const operations={};
+  if(doc.operations!==undefined){
+    const saved=object(doc.operations,'Operation profiles');
+    for(const mode of ['engrave','score','cut'])if(saved[mode]!==undefined){
+      const profile=object(saved[mode],'Operation profile'), result={};
+      for(const [key,min,max] of [['feed',1,10000],['power',1,10000],['spacing',.05,5],['passes',1,8]]){
+        if(profile[key]===undefined)continue;
+        result[key]=number(profile[key],undefined,key,min,max);
+        if(key==='passes'&&!Number.isInteger(result[key]))throw new TypeError('Passes must be a whole number');
+      }
+      operations[mode]=result;
+    }
+  }
   return {name:tags(doc.name,'Untitled project'),
     width:number(doc.width,300,'work area width',MIN_SIZE),
     height:number(doc.height,200,'work area height',MIN_SIZE),
-    items:doc.items.map(node=>normalizeNode(node,0))};
+    items:doc.items.map(node=>normalizeNode(node,0)),...(doc.operations!==undefined?{operations}:{})};
 }
 
 export function makeStore(initialDoc=blank()){

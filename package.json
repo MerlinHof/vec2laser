@@ -1,7 +1,7 @@
 {
   "name": "vec2laser-studio",
   "productName": "Vec2Laser Studio",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "A local design and preview workspace for laser engraving",
   "author": "Merlin Hof",
   "license": "GPL-3.0-only",

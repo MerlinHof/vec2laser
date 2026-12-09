@@ -87,6 +87,23 @@ export function serializePath(commands) {
   }).join(' ');
 }
 
+// Break a path into open strokes while retaining all Bezier and arc controls.
+export function individualSegments(commands) {
+  let prev=null,start=null;
+  const strokes=[];
+  for(const command of commands){
+    const {type,values}=command;
+    if(type==='M'){prev=values;start=values;continue;}
+    if(!prev)throw Error('A segment must start at an anchor.');
+    const end=type==='Z'?start:values.slice(-2);
+    if(type!=='Z'||end.some((v,i)=>v!==prev[i]))
+      strokes.push([{type:'M',values:prev},type==='Z'?{type:'L',values:end}:command]);
+    prev=end;
+    if(strokes.length>96)throw Error('Separate no more than 96 strokes at once.');
+  }
+  return strokes;
+}
+
 export function pathHandles(commands) {
   const handles=[];
   commands.forEach(({type,values},index)=>{

@@ -46,3 +46,11 @@ test('smooth rectangles keep dimensions and clamp invalid corner sizes',()=>{
   for(const {x,y} of pathHandles(smooth))assert.ok(x>=-10&&x<=10&&y>=-5&&y<=5);
   assert.equal(serializePath(parsePath(roundedRectPath(0,0,12,8,-2))), 'M 0 0 L 12 0 L 12 8 L 0 8 Z');
 });
+
+test('independent strokes preserve curve controls, subpath starts and closing edges',async()=>{
+  const {individualSegments}=await import('./vector.mjs');
+  const input='M 1 2 H 5 Q 9 10 11 2 Z M 20 21 A 4 5 0 0 1 24 30';
+  assert.deepEqual(individualSegments(parsePath(input)).map(serializePath),[
+    'M 1 2 L 5 2','M 5 2 Q 9 10 11 2','M 11 2 L 1 2','M 20 21 A 4 5 0 0 1 24 30'
+  ]);
+});

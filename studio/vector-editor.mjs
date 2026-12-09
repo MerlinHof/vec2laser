@@ -1,5 +1,5 @@
 import {sanitizeSVG} from './io.mjs';
-import {parsePath,serializePath,pathHandles} from './vector.mjs';
+import {parsePath,serializePath,pathHandles,individualSegments} from './vector.mjs';
 
 const NS='http://www.w3.org/2000/svg';
 const ATTRS={
@@ -48,7 +48,9 @@ const SPLIT_EFFECTS=['clip-path','mask','marker-start','marker-mid','marker-end'
 // Split visible primitives into independent documents without approximating
 // coordinates. Copy each primitive's ancestor chain, including the SVG root,
 // so its viewBox, inherited paint and transforms still match the original.
-export function splitVectorSource(src){
+export function splitVectorSource(src){return splitSource(src,false);}
+export function splitPathSegments(src){return splitSource(src,true);}
+function splitSource(src,segments){
   const root=readSVG(src), serializer=new XMLSerializer(), parts=[];
   let bytes=0;
   function verify(node){
@@ -66,19 +68,30 @@ export function splitVectorSource(src){
       return;
     }
     if(!SPLIT_TAGS.has(node.localName))throw Error('Convert SVG '+node.localName+' elements to paths before separating this SVG.');
-    if(parts.length>=96)throw Error('This SVG has more than 96 elements. Split it into smaller drawings first.');
-    const clone=ancestors[0].cloneNode(false);
-    let at=clone;
-    for(const parent of ancestors.slice(1)){
-      const wrapper=parent.cloneNode(false);at.append(wrapper);at=wrapper;
-    }
     for(const child of node.querySelectorAll('*'))verify(child);
-    at.append(node.cloneNode(true));
-    const xml=serializer.serializeToString(clone);
-    bytes+=new TextEncoder().encode(xml).length;
-    if(bytes>4_000_000)throw Error('The separated artwork would be too large.');
     const label=node.id||node.querySelector('title')?.textContent?.trim()||node.localName;
-    parts.push({name:(label+' '+(parts.length+1)).slice(0,120),src:asURI(xml)});
+    let elements=[node];
+    if(segments&&node.localName==='path'){
+      elements=individualSegments(parsePath(node.getAttribute('d')??'')).map(d=>{
+        const path=node.cloneNode(false);
+        for(const key of ['stroke-dasharray','stroke-dashoffset','fill-opacity','stroke-opacity','opacity'])path.removeAttribute(key);
+        path.setAttribute('d',serializePath(d));path.setAttribute('fill','none');path.setAttribute('stroke','#202a28');path.setAttribute('stroke-width','1');
+        return path;
+      });
+    }else if(segments&&node.localName!=='line')throw Error('Convert shapes and live text to outline paths before separating their individual segments.');
+    for(const element of elements){
+      if(parts.length>=96)throw Error('This SVG has more than 96 elements or segments. Split it into smaller drawings first.');
+      const clone=ancestors[0].cloneNode(false);
+      let at=clone;
+      for(const parent of ancestors.slice(1)){
+        const wrapper=parent.cloneNode(false);at.append(wrapper);at=wrapper;
+      }
+      at.append(element.cloneNode(true));
+      const xml=serializer.serializeToString(clone);
+      bytes+=new TextEncoder().encode(xml).length;
+      if(bytes>4_000_000)throw Error('The separated artwork would be too large.');
+      parts.push({name:(label+' '+(parts.length+1)).slice(0,120),src:asURI(xml)});
+    }
   }
   visit(root,[]);
   if(parts.length<2)throw Error('This SVG needs at least two separate elements. A compound path is kept together.');
