@@ -355,3 +355,5 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .studio-status{position:absolute;z-index:2;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(420px,75vw);padding:7px 12px;border:1px solid var(--edge);background:var(--panel);border-radius:8px;box-shadow:var(--shadow);font-size:12px;pointer-events:none}
 .studio-status:empty{opacity:0;padding:0;border:0}
 .canvas-rulers{z-index:1}.canvas-rulers text{fill:var(--ink)}
+
+.ruler-zero{fill:none;stroke:var(--blue);stroke-width:1.75}

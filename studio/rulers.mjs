@@ -43,12 +43,13 @@ export function makeRulers(stage){
     if(rendered===key)return;
     rendered=key;host.setAttribute('viewBox',`0 0 ${width} ${height}`);
     const s=rulerSize,labels=[svg('text',{x:left+s/2,y:14,'text-anchor':'middle',class:'ruler-units'},'mm')];
-    let ticks='';
+    let ticks='',zeros='';
     const add=(axis,majorSpace,min,max,zero,scale)=>{
-      for(const {px,label} of rulerTicks(min,max,zero,scale,majorSpace)){
-        const len=label===null?4:8;
+      for(const {px,label,mm} of rulerTicks(min,max,zero,scale,majorSpace)){
+        const len=mm===0?10:label===null?4:8;
+        if(mm===0)zeros+=axis==='x'?`M${px} ${s}v-${len}`:`M${left+s} ${px}h-${len}`;
         ticks+=axis==='x'?`M${px} ${s}v-${len}`:`M${left+s} ${px}h-${len}`;
-        if(label===null||px<min+17||px>max-14)continue;
+        if(label===null||(mm!==0&&(px<min+17||px>max-14)))continue;
         labels.push(axis==='x'?svg('text',{x:px,y:12,'text-anchor':'middle'},label):
           svg('text',{transform:`translate(${left+12} ${px}) rotate(-90)`,'text-anchor':'middle'},label));
       }
@@ -59,6 +60,7 @@ export function makeRulers(stage){
       svg('path',{class:'ruler-fill',d:`M${left} 0H${width}V${s}H${left+s}V${height}H${left}Z`}),
       svg('path',{class:'ruler-track',d:`M${width} ${s}H${left+s}V${height}M${left+s} 0V${s}H${left}`}),
       svg('path',{class:'ruler-ticks',d:ticks}),
+      svg('path',{class:'ruler-zero',d:zeros}),
       ...labels
     );
   };

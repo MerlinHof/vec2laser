@@ -1,7 +1,7 @@
 import {maskCandidate,makeDesignMask,releaseDesignMask,renderDesignClip,maskContent} from './design-masks.mjs';
 import {canvasViewBox,makeRulers} from './rulers.mjs';
 import {DEMO} from './demo-config.mjs';
-import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,align,multiply,nodeMatrix,selectionBounds,bounds} from './model.mjs';
+import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,align,multiply,nodeMatrix,selectionBounds,bounds,artboardSelectionBounds,moveSelectionToArtboard} from './model.mjs';
 import {roundedRectPath} from './vector.mjs';
 import {loadImageAlphaContours,readCanvasAlpha,traceSilhouette} from './raster-outline.mjs';
 import {textOutline,textGlyphs,glyphStrokes,glyphJob,naturalTextWidth} from './text-outline.mjs';
@@ -332,7 +332,8 @@ function refresh(){
     $('invert').checked=n.raster?.invert??false;
   }
   $('alignment').hidden=editing.length<2;
-  for(const [key,val] of Object.entries({name:n?.name,x:n?.x??b?.x,y:n?.y??b?.y,w:n?.w??b?.w,h:n?.h??b?.h,angle:n?.angle,text:n?.text,font:n?.font,mode:n?.appearance??'fill'}))setField(key+'-prop',typeof val==='number'?Math.round(val*100)/100:val);
+  const artboardBox=artboardSelectionBounds(scope.items,editing.map(n=>n.id),scope.matrix);
+  for(const [key,val] of Object.entries({name:n?.name,x:artboardBox?.left,y:artboardBox?.top,w:n?.w??b?.w,h:n?.h??b?.h,angle:n?.angle,text:n?.text,font:n?.font,mode:n?.appearance??'fill'}))setField(key+'-prop',typeof val==='number'?Math.round(val*100)/100:val);
   setField('fill-prop',hex(n?.fill,'#164f84'));setField('stroke-prop',hex(n?.stroke,'#123c69'));
   for(const f of $('properties').querySelectorAll('input,textarea,select'))f.disabled=!editing.length;
   setField('project-name',store.doc.name);setField('board-w',store.doc.width);setField('board-h',store.doc.height);
@@ -382,7 +383,7 @@ function applySelection(fn,msg){
     doc.items=items;
   },msg);
 }
-function centeredSize(type){return type==='text'?{w:naturalTextWidth('Your text','sans-serif',18),h:18,textFit:true,text:'Your text',font:'sans-serif',name:'Text'}:type==='line'?{w:62,h:32,appearance:'outline'}:type==='ellipse'?{w:46,h:32}:{};}
+function centeredSize(type){return type==='text'?{w:naturalTextWidth('Your text','sans-serif',18)??64,h:18,textFit:true,text:'Your text',font:'sans-serif',name:'Text'}:type==='line'?{w:62,h:32,appearance:'outline'}:type==='ellipse'?{w:46,h:32}:{};}
 function insert(type){
   if(type==='vector'){leaveCanvasPreview();if(innerWidth<=720)setMobileTools(false);canvasVectors.pen();return;}
   canvasVectors.cancel();
@@ -395,7 +396,9 @@ function toScope(point){return new DOMPoint(point.x,point.y).matrixTransform(new
 function designCenter(){
   const center={x:store.doc.width/2,y:store.doc.height/2};
   if(atBench()||!scopePath.length)return center;
-  const {x,y}=toScope(center);return {x,y};
+  const scope=designScope(),group=scope.parents.at(-1),stencil=group?.children.find(n=>n.id===group.clipSource);
+  const local=stencil??selectionBounds(scope,scope.items.filter(n=>!n.hidden&&n.opacity!==0).map(n=>n.id));
+  return local?{x:local.x,y:local.y}:{x:0,y:0};
 }
 function editCoords(event){return toScope(coords(event));}
 function applyScale(nodes,b,sx,sy){
@@ -593,7 +596,7 @@ for(const key of propKeys){
     commit(d=>{
       const scope=designScope(d),nodes=scope.items.filter(n=>ids.includes(n.id)), b=selectionBounds(scope,ids);
       if(key==='x'||key==='y'){
-        const delta=v-(source?.[key]??b[key]);for(const n of nodes)n[key]+=delta;
+        moveSelectionToArtboard(scope.items,ids,scope.matrix,key,v);
       }else if(key==='w'||key==='h'){
         const old=source?.[key]??b[key],ratio=old>0?clamp(Math.max(.5,v)/old,.002,100):1;
         if(source){
@@ -750,11 +753,13 @@ document.addEventListener('click',e=>{
   const button=e.target.closest('button');
   if(!button)return;
   if(busy||machineBusy(machine.state))return;
-  if(button.dataset.action){
-    const menu=button.closest('#export-menu,#bench-export');if(menu)menu.open=false;
-    actions[button.dataset.action]?.();
-  }else if(button.dataset.add)insert(button.dataset.add);
-  else if(button.dataset.align)applySelection((d,ids)=>align(d,ids,button.dataset.align),'Aligned selection');
+  try{
+    if(button.dataset.action){
+      const menu=button.closest('#export-menu,#bench-export');if(menu)menu.open=false;
+      actions[button.dataset.action]?.();
+    }else if(button.dataset.add)insert(button.dataset.add);
+    else if(button.dataset.align)applySelection((d,ids)=>align(d,ids,button.dataset.align),'Aligned selection');
+  }catch(error){status(messageFor(error));}
 });
 const popupMenus=['export-menu','bench-export'].map($);
 function dismissPopupMenus(keep=null){

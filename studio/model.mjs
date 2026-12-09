@@ -301,6 +301,24 @@ export function selectionBounds(doc,ids){
   const set=idSet(ids);
   return merge(doc.items.filter(node=>set.has(node.id)).map(bounds));
 }
+// Inspector positions use the visible frame's top-left in artboard mm,
+// even while editing children in a transformed group.
+export function artboardSelectionBounds(items,ids,matrix=IDENTITY){
+  const set=idSet(ids);
+  return merge(items.filter(node=>set.has(node.id)).map(node=>worldBounds(node,matrix)));
+}
+export function moveSelectionToArtboard(items,ids,matrix,axis,value){
+  const b=artboardSelectionBounds(items,ids,matrix);
+  if(!b)return;
+  const [a,c,d,e]=matrix,det=a*e-c*d;
+  if(!Number.isFinite(det)||Math.abs(det)<1e-14)throw Error('This group is too small to position accurately.');
+  const dx=axis==='x'?value-b.left:0,dy=axis==='y'?value-b.top:0;
+  const set=idSet(ids);
+  for(const node of items)if(set.has(node.id)){
+    node.x+=(e*dx-d*dy)/det;
+    node.y+=(a*dy-c*dx)/det;
+  }
+}
 const move=(node,x,y)=>({...node,x:node.x+x,y:node.y+y});
 export function group(doc,ids){
   const set=idSet(ids);

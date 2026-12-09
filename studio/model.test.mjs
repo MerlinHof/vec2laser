@@ -121,3 +121,17 @@ test('editable SVG corner overrides survive normalization and reject malformed v
   assert.throws(()=>make([{...svg,cornerRadii:{impossible:3}}]),/Invalid corner reference/);
   assert.throws(()=>make([{...svg,cornerRadii:{'0.1':-3}}]),/Invalid individual corner radius/);
 });
+
+test('inspector top-left position uses artboard origin through transformed groups',async()=>{
+  const {artboardSelectionBounds,moveSelectionToArtboard,nodeMatrix}=await import('./model.mjs');
+  const items=[{id:'one',type:'rect',x:10,y:15,w:12,h:8,angle:18}];
+  const m=nodeMatrix({type:'group',x:120,y:80,angle:32,w:40,h:30,baseW:20,baseH:30});
+  const ids=['one'];
+  const original=artboardSelectionBounds(items,ids,m);
+  moveSelectionToArtboard(items,ids,m,'x',0);
+  assert.ok(Math.abs(artboardSelectionBounds(items,ids,m).top-original.top)<1e-9);
+  moveSelectionToArtboard(items,ids,m,'y',0);
+  const b=artboardSelectionBounds(items,ids,m);
+  assert.ok(Math.abs(b.left)<1e-9&&Math.abs(b.top)<1e-9);
+  assert.ok(Math.abs(b.w-original.w)<1e-9&&Math.abs(b.h-original.h)<1e-9);
+});
