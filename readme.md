@@ -16,18 +16,18 @@ The Mac and Windows packages aren't signed for public distribution. If your syst
 
 ## Design, assign, preview
 
-1. **Design Studio.** Start with text and shapes, import SVG or images, or draw your own paths. Edit Bézier handles, round straight vector corners, and export SVG. Return to Workbench with the same project open.
-2. **Workbench.** Open or save in **Project**; select artwork to open **Operations**. Connection and work area are in **Machine**. Use **Objects** for groups, **Letters / paths** for individual elements, **Strokes** for text segments, and Shift-click to build a selection. Red **Cut**, green **Score**, purple **Engrave outline**, blue **Engrave fill**, and dotted **Skip** are assigned here, not in the editor. Set speed, output, and passes under **Operation settings**.
-3. **Preview job.** Review the actual toolpaths without connecting a machine. **Start job** requires a connected controller. **Downloads → Download project** saves the editable artwork and assignments together.
+1. **Design Studio.** Use **Pen** to draw on the canvas. Click for corners, drag for curves, and press Enter to finish. Double-click a vector or select **Edit vector points** to move anchors and Bézier handles. Use the same corner controls for rectangles and compatible vector paths.
+2. **Workbench.** Open or save from **Project**. In **Operations**, select objects, letters or paths and assign Cut, Score, Engrave outline, Engrave fill or Skip. Use the pencil next to an operation to edit its settings.
+3. **Order and review.** Under **Operations → Layers & order**, change the operation sequence and choose which cut runs first. By default engraving and scoring run before cutting. Use **Prepare** for connection, machine settings, toolpath preview and Start job. Switch between **Canvas** and **Preview** at the top of the canvas.
 
 ![Vec2Laser Workbench with its floating project sidebar](docs/images/canvas-workbench.webp)
 
 <details>
 <summary>Text, SVG and canvas tips</summary>
 
-- Built-in text stays editable. Assign individual letters or strokes without converting the text. Outline engraving follows the vectors; fill engraving scans the painted area. **Convert to outlines** is for editing nodes. The built-in outline fonts cover Latin characters; import outlined SVG for other scripts.
+- Built-in text stays editable. Assign individual letters without converting the text. Outline engraving follows the vectors; fill engraving scans the painted area. **Convert to outlines** is for editing nodes. The built-in outline fonts cover Latin characters; import outlined SVG for other scripts.
 - For simple SVG imports, **Separate selected SVG** makes elements independently assignable. **Separate path segments** creates individual strokes and leaves them skipped until you assign them.
-- In Workbench, drag empty space or choose **Pan** and drag anywhere. Hold Space for temporary panning, wheel to zoom, or use **Fit** to recenter.
+- In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** draws a soft contour around the visible artwork.
 - Images can be engraved, not cut. Complex SVG filters, masks and clipping may need to be flattened in the source application.
 
 </details>

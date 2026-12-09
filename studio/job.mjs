@@ -1,4 +1,4 @@
-import {normalizeProject,multiply,nodeMatrix} from './model.mjs';
+import {DEFAULT_OPERATION_ORDER,normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
 import {parsePath,roundedRectPath} from './vector.mjs';
 import {textOutline,textGlyphs,glyphJob} from './text-outline.mjs';
@@ -311,7 +311,7 @@ export async function planJob(source,option={}){
     if(!Object.values(b).every(Number.isFinite)||b.minX<-.00001||b.minY<-.00001||b.maxX>doc.width+.00001||b.maxY>doc.height+.00001)
       throw Error('Artwork exceeds the work area. Move or resize it before generating a job.');
   }
-  function append(coords,s,mode){
+  function append(coords,s,mode,sourceKey){
     const inside=(n,limit)=>Math.max(0,Math.min(Math.floor(limit*1000)/1000,Number(fmt(n))));
     const points=coords.map(q=>p(inside(q.x,doc.width),inside(origin==='bottom-left'?doc.height-q.y:q.y,doc.height)))
       .filter((q,i,a)=>!i||gap(q,a[i-1])>.0001);
@@ -323,7 +323,7 @@ export async function planJob(source,option={}){
     const {feed,passes}=forMode(mode);
     count+=points.length*passes;
     if(count>MAX_POINTS)throw Error('Job output limit exceeded. Increase line spacing, reduce passes or simplify artwork.');
-    paths.push({points,power:s,mode,feed,passes});
+    paths.push({points,power:s,mode,feed,passes,sourceKey});
   }
   async function visit(node,parent=identity,opacity=1){
     if(node.hidden||node.mode==='guide'||node.opacity===0||node.mode==='ignore'&&!(node.type==='text'&&Object.keys(node.textOperations??{}).length))return;
@@ -345,7 +345,7 @@ export async function planJob(source,option={}){
         }
         for(const step of steps.filter(x=>x.mode!=='engrave'))for(const line of flattenSVGPath(step.d,m).map(points=>points.map(q=>apply(m,q)))){
           for(const q of line)check({minX:q.x,minY:q.y,maxX:q.x,maxY:q.y});
-          append(line,forMode(step.mode).power,step.mode);
+          append(line,forMode(step.mode).power,step.mode,node.id+'#'+step.key);
         }
         return;
       }
@@ -361,15 +361,18 @@ export async function planJob(source,option={}){
       if(!curves)throw Error('Unsupported vector layer.');
       for(const line of curves){
         for(const q of line)check({minX:q.x,minY:q.y,maxX:q.x,maxY:q.y});
-        append(line,power,mode);
+        append(line,power,mode,node.id);
       }
     }catch(error){throw Error(node.name+': '+error.message,{cause:error});}
   }
   for(const node of doc.items)await visit(node);
   if(!paths.length)throw Error('No job paths. Add visible artwork and select a machining mode.');
-  const stages=o.operations?[
-    paths.filter(x=>x.mode==='engrave'), paths.filter(x=>x.mode==='mark'), paths.filter(x=>x.mode==='score'), paths.filter(x=>x.mode==='cut')
-  ]:[paths.filter(x=>x.mode!=='cut'),paths.filter(x=>x.mode==='cut')];
+  const cutPriority=new Map(doc.cutOrder?.map((key,i)=>[key,i]));
+  const cutStage=paths.filter(x=>x.mode==='cut');
+  if(cutPriority.size)cutStage.sort((a,b)=>(cutPriority.get(a.sourceKey)??Infinity)-(cutPriority.get(b.sourceKey)??Infinity)||0);
+  const stages=o.operations||doc.operationOrder?(doc.operationOrder??DEFAULT_OPERATION_ORDER).map(mode=>
+    mode==='cut'?cutStage:paths.filter(path=>path.mode===mode)
+  ):[paths.filter(x=>x.mode!=='cut'),cutStage];
   const ordered=stages.flat();
   let length=0,rapid=0,seconds=0,operationCount=0,previous=p(0,0),lines=['M5','G21','G90','G94'];
   let armed=false;

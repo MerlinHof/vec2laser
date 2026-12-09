@@ -102,3 +102,14 @@ test('natural text width scales uniformly and shorter lines are not stretched',a
   }
   assert(textGlyphs({text:'B',w,h:12,textFit:true})[0].d===a.at(-1).commands.map(({type,values})=>type+(values.length?' '+values.map((v,i)=>i%2?Math.round((v-6)*1e5)/1e5:v).join(' '):'')).join(' '));
 });
+
+test('mixed operations default to engraving/marking before cutting, with an explicit project order override',async()=>{
+  const doc={width:100,height:75,items:[rect,{...rect,id:'b',mode:'mark',x:52},{...rect,id:'c',mode:'cut',x:76}]};
+  const options={operations:{mark:{feed:300},cut:{feed:200,passes:2}}};
+  const defaults=await planJob(doc,options);
+  assert.deepEqual(defaults.paths.map(p=>p.sourceKey),['b','a','c']);
+  const chosen=await planJob({...doc,operationOrder:['cut','score','mark','engrave'],cutOrder:['c','a']},options);
+  assert.deepEqual(chosen.paths.map(p=>p.sourceKey),['c','a','b']);
+  assert.deepEqual(chosen.gcode.match(/^G0 X\S+/gm),['G0 X71','G0 X15','G0 X71','G0 X15','G0 X47']);
+  await assert.rejects(planJob({...doc,operationOrder:['cut','cut','mark','engrave']},options),/Invalid operation order/);
+});

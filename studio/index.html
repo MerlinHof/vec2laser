@@ -7,11 +7,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Vec2Laser Studio</title>
   <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./design-vectors.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body class="at-workbench">
   <aside id="editor-tools" class="sidebar" aria-label="Project and object controls">
-    <div class="rail-head"><div class="eyebrow">01 / ARTWORK</div><h2>Design tools</h2><button id="tools-close" aria-label="Close design tools">×</button></div>
+    <div class="studio-panel-header">
+      <div class="studio-name"><button class="studio-icon" id="prepare-open" aria-label="Back to Workbench" title="Back to Workbench">‹</button><input id="project-name" aria-label="Project name" maxlength="120"><button id="tools-close" class="studio-icon" aria-label="Close design tools">×</button></div>
+      <div class="studio-document-actions">
+        <details id="export-menu"><summary>File</summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
+        <div class="undo-controls"><button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button></div>
+      </div>
+    </div>
     <div class="project-actions"><button data-action="import" title="Import artwork (Ctrl/⌘ O)">＋ Import artwork</button></div>
     <input id="import-file" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.bmp" multiple hidden>
     <input id="open-file" type="file" accept=".json,.vec2laser" hidden>
@@ -21,7 +28,7 @@
         <button data-add="text" title="Add text">T <span>Text</span></button>
         <button data-add="rect" title="Add rectangle">▭ <span>Box</span></button>
         <button data-add="ellipse" title="Add ellipse">◯ <span>Oval</span></button>
-        <button data-add="line" title="Add line">╱ <span>Line</span></button><button data-add="vector" title="Draw vector paths">◇ <span>Vector</span></button>
+        <button data-add="line" title="Add line">╱ <span>Line</span></button><button data-add="vector" type="button" aria-pressed="false" title="Pen (P)">◇ <span>Pen</span></button>
       </div>
     </section>
     <section class="pane layer-pane" aria-labelledby="layers-heading">
@@ -54,7 +61,12 @@
           <div class="section-title"><h3>Corner treatment</h3></div>
           <div class="fields"><label>Radius (mm)<input id="corner-radius" type="number" min="0" max="1000" step="0.5"></label><label>Smoothing (%)<input id="corner-smoothing" type="number" min="0" max="100" step="5"></label></div>
         </div>
-        <button id="vector-open" type="button" hidden>✧ Edit SVG elements</button>
+        <button id="vector-open" type="button" aria-pressed="false" hidden>Edit vector points</button>
+        <div id="point-controls" hidden>
+          <div class="section-title"><h3>Vector point</h3></div>
+          <div class="fields"><label>X <input id="point-x" type="number" step=".1"></label><label>Y <input id="point-y" type="number" step=".1"></label></div>
+          <div class="row-buttons"><button id="point-add" type="button">Split segment</button><button id="point-delete" type="button">Remove point</button></div>
+        </div>
         <details id="image-fields" class="image-settings" hidden open><summary>Image adjustments</summary>
           <label>Brightness <input id="brightness" type="range" min="-100" max="100" value="0"><output id="brightness-value">0</output></label>
           <label>Contrast <input id="contrast" type="range" min="-100" max="100" value="0"><output id="contrast-value">0</output></label>
@@ -71,17 +83,6 @@
     </details>
   </aside>
   <main id="editor">
-    <header class="topbar">
-      <button class="wordmark" data-action="workbench" aria-label="Return to Workbench"><span class="mark" aria-hidden="true">✦</span><strong>vec2laser<span> / design</span></strong></button>
-      <span class="divider" aria-hidden="true"></span>
-      <div class="project-title"><label for="project-name">PROJECT NAME</label><input id="project-name" aria-label="Project name" maxlength="120"></div>
-      <nav class="top-actions" aria-label="Project actions">
-        <button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button>
-        <div class="undo-controls"><button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button></div>
-        <details id="export-menu"><summary>File <span aria-hidden="true">⌄</span></summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
-        <button class="primary" id="prepare-open"><span aria-hidden="true">‹</span> Back to Workbench</button>
-      </nav>
-    </header>
     <section id="workspace" aria-label="Design canvas">
       <svg id="stage" xmlns="http://www.w3.org/2000/svg" aria-label="Artwork on the design board" tabindex="0">
         <defs><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#90a5bb" stroke-opacity=".33" stroke-width=".28"></path></pattern></defs>
@@ -89,39 +90,17 @@
         <g id="art"></g><g id="job-overlay" pointer-events="none"></g><g id="selection"></g>
       </svg>
       <div class="empty-board" id="canvas-hint"><span class="empty-icon" aria-hidden="true">↥</span><strong>Add something to the board</strong><span>Drop an image or SVG here, or start with text.</span><div><button data-action="import" class="primary">Import artwork</button> <button data-add="text">Add text</button></div></div>
+      <div id="vector-tools" hidden aria-label="Vector tools">
+        <span id="vector-guide"></span>
+        <button id="pen-close" type="button" hidden>Close path</button>
+        <button id="pen-finish" type="button" hidden>Finish path</button>
+        <button id="pen-cancel" type="button" aria-label="Exit vector tool">Done</button>
+      </div>
       <div id="preview-badge" class="canvas-hint" hidden>Clean preview <button data-action="preview">Exit</button></div>
-      <div class="view-tools" aria-label="Canvas controls"><button id="pan-tool" data-action="pan" aria-pressed="false" title="Drag to pan">Pan</button><button data-action="preview" aria-pressed="false">Clean view</button><button data-action="out" aria-label="Zoom out">−</button><output id="zoom">100%</output><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
+      <div class="view-tools" aria-label="Canvas controls"><button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button><button data-action="preview" aria-pressed="false">Clean view</button><button data-action="out" aria-label="Zoom out">−</button><output id="zoom">100%</output><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
     </section>
     <footer><span id="status" role="status" aria-live="polite">Ready</span><span id="board-size"></span><span id="machine-pill" class="offline">● Disconnected</span></footer>
   </main>
-  <dialog id="vector-dialog" aria-labelledby="vector-title">
-    <div class="job-header"><div><p class="eyebrow">01 / ARTWORK</p><h2 id="vector-title">Vector editor</h2></div><button id="vector-cancel" class="round" type="button" aria-label="Close vector editor">×</button></div>
-    <div class="vector-layout">
-      <section class="vector-scene" aria-label="Vector drawing">
-        <div class="vector-toolbar"><button id="vector-draw" type="button" aria-pressed="false">Draw path</button><button id="vector-close-path" type="button" disabled>Close path</button><button id="vector-finish-path" type="button" disabled>Finish path</button></div>
-        <svg id="vector-stage" xmlns="http://www.w3.org/2000/svg" aria-label="Vector canvas"></svg>
-        <p id="vector-status" role="status">Select an element to edit it.</p>
-      </section>
-      <section class="vector-inspector" aria-label="Vector element properties">
-        <label class="stack">Element<select id="vector-elements"></select></label>
-        <div id="vector-properties" hidden>
-          <div id="vector-attributes" class="vector-attributes"></div>
-          <div class="row-buttons"><button id="vector-to-path" type="button">Convert to path</button><button id="vector-delete" type="button">Remove element</button></div>
-            <div id="vector-round" class="corner-fields" hidden>
-              <h3>Round corners</h3><div class="fields"><label>Radius (path units)<input id="vector-radius" type="number" min=".01" max="10000" value="4" step="any" required></label><label>Smoothing (%)<input id="vector-smoothing" type="number" min="0" max="100" value="0" step="1" required></label></div>
-              <button id="vector-round-apply" type="button">Apply rounding</button>
-            </div>
-          <div id="vector-path-fields" hidden>
-            <label class="stack">Segment or anchor<select id="vector-segment"></select></label>
-            <label id="vector-kind-row" class="stack">Segment type<select id="vector-kind"><option value="L">Straight line</option><option value="Q">Quadratic Bézier</option><option value="C">Cubic Bézier</option><option value="A">Elliptical arc</option></select></label>
-            <div class="fields" id="vector-coordinates"></div>
-
-          </div>
-        </div>
-      </section>
-    </div>
-    <div class="dialog-actions"><button id="vector-discard" type="button">Discard changes</button><button id="vector-save" class="primary" type="button">Apply to design</button></div>
-  </dialog>
   <section id="workbench" aria-labelledby="job-title">
     <div class="bench-layout">
       <section class="bench-main" aria-label="Laser canvas">
@@ -129,7 +108,7 @@
         <div id="workbench-empty" class="job-empty">
           <div class="canvas-empty-card"><span class="eyebrow">LASER WORKBENCH</span><h2>Start with artwork</h2><p>Drop an image or SVG onto the canvas, or draw in Design Studio.</p><div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Open sample</button></div></div>
         </div>
-        <div class="bench-canvas-tools"><button type="button" id="bench-pan" aria-pressed="false" title="Drag to pan · hold Space for temporary pan">Pan</button><button type="button" id="bench-frame" aria-pressed="false">Outline</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output><button id="open-studio" data-action="design">Design Studio <span aria-hidden="true">↗</span></button></div>
+        <div class="bench-canvas-tools"><div class="bench-view-mode" role="group" aria-label="Canvas display"><button id="job-show-canvas" type="button" aria-pressed="true">Canvas</button><button id="job-show-preview" type="button" aria-pressed="false">Preview</button></div><button type="button" id="bench-frame" aria-pressed="false">Outline</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output><button id="open-studio" data-action="design">Design Studio <span aria-hidden="true">↗</span></button></div>
         <div class="bench-canvas-note"><p id="job-notice" role="status" hidden></p><p class="bench-status" id="bench-status" role="status"></p></div>
       </section>
       <aside class="job-form" aria-label="Workbench controls">
@@ -138,70 +117,86 @@
         <div class="bench-tabs" role="tablist" aria-label="Workbench sidebar">
           <button type="button" id="tab-project" role="tab" aria-controls="panel-project" aria-selected="true">Project</button>
           <button type="button" id="tab-operations" role="tab" aria-controls="panel-operations" aria-selected="false" tabindex="-1">Operations</button>
-          <button type="button" id="tab-machine" role="tab" aria-controls="panel-machine" aria-selected="false" tabindex="-1">Machine</button>
+          <button type="button" id="tab-machine" role="tab" aria-controls="panel-machine" aria-selected="false" tabindex="-1">Prepare</button>
         </div>
         <div id="panel-project" role="tabpanel" aria-labelledby="tab-project">
-        <section class="bench-document" aria-label="Project">
-          <div><h2 id="bench-project-name"></h2><p id="bench-project-meta"></p></div>
-          <div class="bench-files">
-            <button data-action="import">Import</button><button data-action="open">Open</button>
-            <details id="bench-export"><summary>Downloads</summary><div class="popup"><button data-action="save">Download project</button><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
-            <button data-action="new">New</button>
-          </div>
-        </section>
+          <section class="bench-document bench-section" aria-label="Project">
+            <h2 id="bench-project-name"></h2><p id="bench-project-meta"></p>
+            <div class="bench-files">
+              <button class="primary" data-action="import">Import artwork</button>
+              <button data-action="open">Open project</button>
+              <details id="bench-export"><summary>Download <span aria-hidden="true">⌄</span></summary><div class="popup"><button data-action="save">Project file</button><button data-action="svg">SVG artwork</button><button data-action="png">PNG image</button></div></details>
+              <button data-action="new">New project</button>
+            </div>
+          </section>
         </div>
         <div id="panel-operations" role="tabpanel" aria-labelledby="tab-operations" hidden>
-        <div id="bench-settings">
-          <section id="bench-layer-panel" hidden>
+          <section id="bench-layer-panel" class="bench-section">
             <div class="section-title"><h2>Assign operation</h2><output id="bench-selected"></output></div>
-            <div class="bench-select-mode" role="group" aria-label="Selection mode"><button type="button" id="bench-groups" aria-pressed="true">Objects</button><button type="button" id="bench-elements" aria-pressed="false">Letters / paths</button><button type="button" id="bench-strokes" aria-pressed="false">Strokes</button></div>
-            <div id="bench-categories" class="bench-categories" role="group" aria-label="Operation categories">
-              <button type="button" data-category="cut">Cut</button><button type="button" data-category="mark">Engrave outline</button><button type="button" data-category="engrave">Engrave fill</button><button type="button" data-category="score">Score</button><button type="button" data-category="ignore">Skip</button>
+            <div class="bench-select-mode" role="group" aria-label="Selection mode"><button type="button" id="bench-groups" aria-pressed="true">Objects</button><button type="button" id="bench-elements" aria-pressed="false">Letters / paths</button></div>
+            <div id="bench-categories" class="bench-categories" role="group" aria-label="Operation categories"></div>
+            <div class="bench-layer-tools">
+              <button id="bench-split" type="button" hidden>Separate selected SVG</button>
+              <button id="bench-segments" type="button" hidden>Separate path segments…</button>
+              <details id="bench-layer-list"><summary>Layers &amp; order</summary><ul id="bench-layers"></ul>            <div id="job-order">
+              <h3>Job order</h3>
+              <p class="job-help">Runs top to bottom. Keep cuts that free the piece last.</p>
+              <ol id="stage-order" class="order-list" aria-label="Operation order"></ol>
+              <div id="cut-order-section" hidden><h3>Cut order</h3><ol id="cut-order" class="order-list" aria-label="Cut order"></ol></div>
+              <button id="order-reset" type="button">Restore default order</button>
             </div>
-            <p class="job-help" id="bench-selection-help" hidden></p>
-            <button id="bench-split" type="button" hidden>Separate selected SVG</button>
-            <button id="bench-segments" type="button" hidden>Separate path segments…</button>
-            <details id="bench-layer-list"><summary>Layers</summary><ul id="bench-layers"></ul></details>
+</details>
+            </div>
           </section>
-        <details class="image-settings" id="job-advanced" open><summary>Operation settings</summary>
-          <label class="stack">Category<select id="op-edit"><option value="engrave">Engrave fill</option><option value="mark">Engrave outline</option><option value="score">Score</option><option value="cut">Cut</option></select></label>
-          <div class="fields">
-            <label>Speed (mm/min) <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
-            <label>Laser output (S, not %) <input id="job-power" type="number" min="1" max="10000" value="200" step="1"></label>
-            <label id="job-spacing-row">Line spacing (mm) <input id="job-spacing" type="number" min="0.05" max="5" value="0.35" step="0.05"></label>
-            <label>Passes <input id="job-passes" type="number" min="1" max="8" value="1" step="1"></label>
-          </div>
-        </details>
-        </div>
         </div>
         <div id="panel-machine" role="tabpanel" aria-labelledby="tab-machine" hidden>
-        <div class="bench-device row-buttons"><button id="job-connect" type="button">Connect machine</button><button id="job-disconnect" type="button" disabled>Disconnect</button><span id="bench-device-badge" class="quiet"></span></div>
-        <details id="bench-connection" class="bench-machine"><summary>Machine settings</summary>
-          <div id="bench-area-inputs" class="fields">
-            <label>Work area width (mm)<input type="number" id="bench-width" min="10" max="2000" step="any"></label>
-            <label>Work area height (mm)<input type="number" id="bench-height" min="10" max="2000" step="any"></label>
-          </div>
-        <p id="job-machine-state" tabindex="-1" role="status">Disconnected</p>
-        <section id="machine-profile" class="machine-profile" aria-label="Controller profile" hidden>
-          <div class="eyebrow">READ FROM CONTROLLER</div>
-          <dl id="machine-facts"></dl>
-          <p class="job-help">Configured limits are not measurements. Confirm work zero and physical clearance before starting.</p>
-          <button type="button" id="adopt-travel" hidden>Apply reported travel to artboard</button>
-        </section>
-        </details></div><div id="bench-run-row">
-        <progress id="job-progress" max="1" value="0" hidden></progress>
-        <label class="inline job-arm" id="job-arm-row" hidden><input type="checkbox" id="job-arm"> I verified the work origin, travel area, material settings, and physical safety controls.</label>
-        <div class="job-run-actions"><button id="job-cancel" type="button" disabled>Cancel job</button></div></div>
+          <section class="bench-section">
+            <div class="section-title"><h2>Machine</h2><span id="bench-device-badge" class="quiet"></span></div>
+            <div class="bench-device"><button id="job-connect" type="button">Connect machine</button><button id="job-disconnect" type="button" disabled>Disconnect</button></div>
+            <p id="job-machine-state" tabindex="-1" role="status">Disconnected</p>
+            <details id="bench-connection" class="bench-machine"><summary>Machine settings</summary>
+              <div id="bench-area-inputs" class="fields">
+                <label>Width (mm)<input type="number" id="bench-width" min="10" max="2000" step="any"></label>
+                <label>Height (mm)<input type="number" id="bench-height" min="10" max="2000" step="any"></label>
+              </div>
+              <section id="machine-profile" class="machine-profile" aria-label="Controller profile" hidden>
+                <div class="eyebrow">READ FROM CONTROLLER</div>
+                <dl id="machine-facts"></dl>
+                <p class="job-help">Confirm work zero and physical clearance before starting.</p>
+                <button type="button" id="adopt-travel" hidden>Apply reported travel to artboard</button>
+              </section>
+            </details>
+          </section>
+          <section class="bench-section bench-preview-controls" aria-labelledby="job-actions-title">
+            <h2 id="job-actions-title">Job</h2>
+            <button id="bench-preview" type="button">Preview toolpaths</button>
+            <div class="job-metrics"><span id="job-distance"></span><span id="job-duration"></span><span id="job-count"></span></div>
+            <ul id="job-warnings"></ul>
+            <div id="bench-run-row">
+              <progress id="job-progress" max="1" value="0" hidden></progress>
+              <label class="inline job-arm" id="job-arm-row" hidden><input type="checkbox" id="job-arm"> I verified the work origin, travel area, material settings, and physical safety controls.</label>
+              <div class="job-run-actions"><button id="job-cancel" type="button" disabled>Cancel job</button></div>
+            </div>
+            <button id="bench-next-action" type="button" class="primary">Start job</button>
+            <p id="bench-next-note" class="job-help"></p>
+          </section>
         </div>
-        <section class="bench-preview-controls" aria-label="Preview and run">
-          <div class="job-metrics"><span id="job-distance">—</span><span id="job-duration">—</span><span id="job-count">—</span></div>
-          <ul id="job-warnings"></ul>
-          <div class="bench-run-buttons"><button id="job-show-canvas" type="button" hidden>Show artwork</button><button id="bench-preview" type="button">Preview job</button><button id="bench-next-action" type="button" class="primary">Start job</button></div>
-          <p id="bench-next-note" class="job-help"></p>
-        </section>
+        </div>
       </aside>
     </div>
   </section>
+  <dialog id="operation-dialog" aria-labelledby="operation-title">
+    <form id="operation-form">
+      <div class="operation-dialog-heading"><h2 id="operation-title"></h2><button type="button" id="operation-close" aria-label="Close operation settings">×</button></div>
+      <div class="fields">
+        <label>Speed (mm/min)<input id="job-feed" type="number" min="1" max="10000" step="1" required></label>
+        <label>Laser output (S)<input id="job-power" type="number" min="1" max="10000" step="1" required></label>
+        <label id="job-spacing-row">Line spacing (mm)<input id="job-spacing" type="number" min="0.05" max="5" step="0.05" required></label>
+        <label>Passes<input id="job-passes" type="number" min="1" max="8" step="1" required></label>
+      </div>
+      <div class="dialog-actions"><button type="button" id="operation-cancel">Cancel</button><button class="primary" type="submit">Save settings</button></div>
+    </form>
+  </dialog>
   <dialog id="replace"><form method="dialog"><h2 id="replace-title">Replace this design?</h2><p>Save your current project first if you want to keep a copy.</p><div class="dialog-actions"><button value="cancel">Cancel</button><button class="primary" value="confirm">Replace design</button></div></form></dialog>
 </body>
 </html>

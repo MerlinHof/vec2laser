@@ -23,6 +23,7 @@ function artworkStrings(doc){
   const payloads=new Set();
   const visit=items=>{for(const node of items){
     if(node.src)payloads.add(node.src);
+    if(node.vectorBase)payloads.add(node.vectorBase);
     if(node.d)payloads.add(node.d);
     if(node.points)payloads.add(node.points);
     if(node.children)visit(node.children);
@@ -64,6 +65,8 @@ function tags(value,fallback){
   return name.trim()||fallback;
 }
 function wrap(angle){return ((angle+180)%360+360)%360-180;}
+
+export const DEFAULT_OPERATION_ORDER=Object.freeze(['engrave','mark','score','cut']);
 
 export function normalizeProject(value){
   if(typeof value==='string')value=JSON.parse(value);
@@ -116,6 +119,13 @@ export function normalizeProject(value){
       if(!prefix||((prefix[1].toLowerCase()==='image/svg+xml')!==(type==='svg'))||type!=='image'&&type!=='svg')
         throw new TypeError('Invalid embedded artwork');
     }
+    if(raw.vectorBase!==undefined){
+      if(type!=='svg'||typeof raw.vectorBase!=='string'||!/^data:image\/svg\+xml;base64,[a-z0-9+/=]+$/i.test(raw.vectorBase))
+        throw new TypeError('Invalid source for editable vector corners');
+      node.vectorBase=string(raw.vectorBase,undefined,'vector source',MAX_SOURCE);
+      sourceSize+=node.vectorBase.length;
+      if(sourceSize>MAX_PROJECT_ART)throw new TypeError('Project artwork is too large');
+    }
     if(type==='text'||raw.text!==undefined)node.text=string(raw.text,'Text','text',10000);
     if(type==='text'&&raw.textFit!==undefined){
       if(typeof raw.textFit!=='boolean')throw new TypeError('Invalid text fit');
@@ -160,10 +170,18 @@ export function normalizeProject(value){
       operations[mode]=result;
     }
   }
+  const {operationOrder,cutOrder}=doc;
+  if(operationOrder!==undefined&&(!Array.isArray(operationOrder)||operationOrder.length!==DEFAULT_OPERATION_ORDER.length||
+    new Set(operationOrder).size!==DEFAULT_OPERATION_ORDER.length||operationOrder.some(mode=>!DEFAULT_OPERATION_ORDER.includes(mode))))
+    throw new TypeError('Invalid operation order');
+  if(cutOrder!==undefined&&(!Array.isArray(cutOrder)||cutOrder.length>12000||new Set(cutOrder).size!==cutOrder.length||
+    cutOrder.some(key=>typeof key!=='string'||!key.length||key.length>170)))
+    throw new TypeError('Invalid cut order');
   return {name:tags(doc.name,'Untitled project'),
     width:number(doc.width,300,'work area width',MIN_SIZE),
     height:number(doc.height,200,'work area height',MIN_SIZE),
-    items:doc.items.map(node=>normalizeNode(node,0)),...(doc.operations!==undefined?{operations}:{})};
+    items:doc.items.map(node=>normalizeNode(node,0)),...(doc.operations!==undefined?{operations}:{}),
+    ...(operationOrder?{operationOrder:[...operationOrder]}:{}),...(cutOrder?{cutOrder:[...cutOrder]}:{})};
 }
 
 export function makeStore(initialDoc=blank()){

@@ -9,8 +9,8 @@ const out=join(root,'dist','demo');
 const files=[
   'studio/index.html','studio/app.mjs','studio/io.mjs','studio/job.mjs',
   'studio/text-outline.mjs','studio/fonts/sans.mjs','studio/fonts/serif.mjs','studio/fonts/mono.mjs','studio/fonts/LICENSE-Liberation.txt',
-  'studio/model.mjs','studio/vector-editor.mjs','studio/vector.mjs',
-  'studio/studio.css','studio/studio-illustration.svg',
+  'studio/model.mjs','studio/design-vectors.mjs','studio/vector-editor.mjs','studio/vector.mjs',
+  'studio/studio.css','studio/design-vectors.css','studio/design-vectors.mjs','studio/studio-illustration.svg',
   'studio/examples/ridge.svg','studio/examples/ridge-dawn.jpg'
 ];
 await rm(out,{recursive:true,force:true});

@@ -1,0 +1,30 @@
+#vector-tools {
+  position: absolute; z-index: 3; left: 50%; translate: -50% 0; top: 16px;
+  max-width: calc(100% - 32px); width: max-content;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 6px; padding: 5px 6px 5px 12px;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 12px;
+  box-shadow: 0 6px 20px #0000001c;
+}
+#vector-tools[hidden] {display: none}
+#vector-guide {font-size: 12px; color: var(--muted)}
+#vector-tools button {padding: 5px 8px; min-height: 28px}
+[data-add="vector"][aria-pressed="true"], #vector-open[aria-pressed="true"] {outline: 2px solid var(--blue); outline-offset: -2px}
+#stage.pen-active, #stage.pen-active #art > [data-id] {cursor: crosshair}
+#stage.points-active #art > [data-id] {cursor: default}
+#stage.pen-active #art, #stage.pen-active #selection {pointer-events: none}
+.design-vector-outline,.design-vector-connector,.design-vector-draft {
+  fill: none; stroke: #327ed2; stroke-width: 1.5;
+  vector-effect: non-scaling-stroke; pointer-events: none;
+}
+.design-vector-connector {stroke-width: 1; stroke-dasharray: 3 2}
+.design-vector-point {
+  stroke: #226bbd; fill: #fff; stroke-width: 1.5;
+  vector-effect: non-scaling-stroke; cursor: grab; pointer-events: all;
+}
+.design-vector-point[data-side] {fill: #d3e6fb}
+.design-vector-point.is-picked {fill: #327ed2; stroke: #17528e}
+#point-controls {padding-top: 6px}
+@media (max-width: 720px) {
+  #vector-tools {left: 12px; right: 12px; top: 8px; width: auto; translate: 0; padding: 6px}
+}

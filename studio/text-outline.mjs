@@ -50,6 +50,6 @@ export function glyphStrokes(g){return individualSegments(g.commands,MAX_PATH_SE
 export function glyphJob(node,g){
   const mods=node.textOperations??{},mode=mods[g.key]??node.mode;
   const strokes=glyphStrokes(g);
-  if(!strokes.some(s=>Object.hasOwn(mods,s.key)))return [{d:g.d,mode}];
-  return strokes.map(({key,d})=>{const assigned=mods[key]??mode;return {d,mode:assigned==='engrave'?'mark':assigned};});
+  if(!strokes.some(s=>Object.hasOwn(mods,s.key)))return [{key:g.key,d:g.d,mode}];
+  return strokes.map(({key,d})=>{const assigned=mods[key]??mode;return {key,d,mode:assigned==='engrave'?'mark':assigned};});
 }
