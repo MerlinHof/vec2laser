@@ -117,6 +117,10 @@ export function normalizeProject(value){
         throw new TypeError('Invalid embedded artwork');
     }
     if(type==='text'||raw.text!==undefined)node.text=string(raw.text,'Text','text',10000);
+    if(type==='text'&&raw.textFit!==undefined){
+      if(typeof raw.textFit!=='boolean')throw new TypeError('Invalid text fit');
+      node.textFit=raw.textFit;
+    }
     if(type==='text'&&raw.textOperations!==undefined){
       const mods=Object.entries(object(raw.textOperations,'Text operations'));
       if(mods.length>12000)throw new TypeError('Too many text operations');

@@ -10,14 +10,14 @@ Design artwork and prepare laser jobs in one desktop app for GRBL 1.1 USB contro
 | :--- | :--- | :--- |
 | [Apple Silicon](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-mac-arm64.dmg) · [Intel](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-mac-x64.dmg) | [Windows x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-win-x64.exe) | [Debian / Ubuntu x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/Vec2Laser-Studio-0.10.0-linux-amd64.deb) |
 
-**Desktop downloads: v0.10.0.** [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/SHA256SUMS.txt)
+**Desktop downloads: v0.10.0.** The v0.11.0 installers will appear here after packaging. [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.10.0/SHA256SUMS.txt)
 
 The Mac and Windows packages aren't signed for public distribution. If your system blocks installation, use the browser preview or the local browser option below rather than disabling security protections.
 
 ## Design, assign, preview
 
 1. **Design Studio.** Start with text and shapes, import SVG or images, or draw your own paths. Edit Bézier handles, round straight vector corners, and export SVG. Return to Workbench with the same project open.
-2. **Workbench.** Click the artwork. Use **Objects** for groups, **Letters / paths** for individual elements, **Strokes** for text segments, and Shift-click to build a selection. Red **Cut**, green **Score**, purple **Engrave outline**, blue **Engrave fill**, and dotted **Skip** are assigned here, not in the editor. Set speed, output, and passes under **Operation settings**.
+2. **Workbench.** Open or save in **Project**; select artwork to open **Operations**. Connection and work area are in **Machine**. Use **Objects** for groups, **Letters / paths** for individual elements, **Strokes** for text segments, and Shift-click to build a selection. Red **Cut**, green **Score**, purple **Engrave outline**, blue **Engrave fill**, and dotted **Skip** are assigned here, not in the editor. Set speed, output, and passes under **Operation settings**.
 3. **Preview job.** Review the actual toolpaths without connecting a machine. **Start job** requires a connected controller. **Downloads → Download project** saves the editable artwork and assignments together.
 
 ![Vec2Laser Workbench with its floating project sidebar](docs/images/canvas-workbench.webp)

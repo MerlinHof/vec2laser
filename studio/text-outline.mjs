@@ -8,19 +8,27 @@ const glyphCache=new WeakMap();
 
 // All consumers use the same closed contours, including counters in letters.
 const layouts=new WeakMap();
+export function naturalTextWidth(text,fontName,height){
+  const font=tables[fontName]??sans, lines=text.normalize('NFC').split('\n').slice(0,40);
+  if(lines.some(line=>[...line].some(c=>!Object.hasOwn(font.glyphs,c))))return null;
+  let max=0;
+  for(const line of lines)max=Math.max(max,[...line].reduce((n,c)=>n+font.glyphs[c][0],0));
+  return max?height*.78*max/(font.size*lines.length):null;
+}
 export function textGlyphs(node){
-  const key=JSON.stringify([node.text,node.font,node.w,node.h]);
+  const key=JSON.stringify([node.text,node.font,node.w,node.h,node.textFit]);
   const old=layouts.get(node);if(old?.key===key)return old.glyphs;
   const font=tables[node.font]??sans, lines=(node.text??'Text').normalize('NFC').split('\n').slice(0,40);
   if(lines.join('').length>240||lines.some(line=>[...line].some(c=>!Object.hasOwn(font.glyphs,c))))return null;
   let cache=glyphCache.get(font);if(!cache){cache=new Map();glyphCache.set(font,cache);}
   const lineHeight=node.h/Math.max(1,lines.length), result=[];let count=0;
   const sy=-lineHeight*.78/font.size;
+  const natural=node.textFit?naturalTextWidth(node.text??'Text',node.font,node.h):null;
   for(const [i,line] of lines.entries()){
     const chars=[...line], advance=chars.reduce((acc,c)=>acc+font.glyphs[c][0],0);
     if(!advance)continue;
-    const sx=node.w/advance, baseline=-node.h/2+lineHeight*(i+.79);
-    let at=-node.w/2;
+    const sx=natural?Math.min(-sy,node.w/natural*(-sy)):node.w/advance, baseline=-node.h/2+lineHeight*(i+.79);
+    let at=-advance*sx/2;
     for(const [j,ch] of chars.entries()){
       const [width,d]=font.glyphs[ch];
       if(d){

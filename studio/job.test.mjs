@@ -79,3 +79,26 @@ test('individual letters and strokes get distinct vector operations without rast
   const job=await planJob({width:100,height:75,items:[text]},{operations:{}});
   assert.deepEqual(job.paths.map(x=>x.mode),['mark','mark','mark','score','cut']);
 });
+
+test('outline engraving emits a single letter’s original closed contours, independent of fill spacing',async()=>{
+  const text={...rect,type:'text',name:'Letter B',text:'B',font:'sans-serif',mode:'mark',appearance:'fill',textFit:true};
+  const source={width:100,height:75,items:[text]};
+  const a=await planJob(source,{operations:{mark:{spacing:.05}}});
+  const b=await planJob(source,{operations:{mark:{spacing:4}}});
+  assert.equal(a.paths.length,3);
+  assert.deepEqual(a.paths,b.paths);
+  assert(a.paths.every(path=>path.mode==='mark'&&path.points.length>3&&path.points[0].x===path.points.at(-1).x&&path.points[0].y===path.points.at(-1).y));
+});
+
+test('natural text width scales uniformly and shorter lines are not stretched',async()=>{
+  const {naturalTextWidth,textGlyphs}=await import('./text-outline.mjs');
+  const text='Wide line\nB';
+  const w=naturalTextWidth(text,'sans-serif',24);
+  const a=textGlyphs({text,w,h:24,textFit:true}), b=textGlyphs({text,w:w*2,h:48,textFit:true});
+  assert(a.length>0&&a.length===b.length);
+  for(let i=0;i<a.length;i++)for(let j=0;j<a[i].commands.length;j++){
+    const u=a[i].commands[j].values, v=b[i].commands[j].values;
+    u.forEach((value,k)=>assert(Math.abs(2*value-v[k])<.00003));
+  }
+  assert(textGlyphs({text:'B',w,h:12,textFit:true})[0].d===a.at(-1).commands.map(({type,values})=>type+(values.length?' '+values.map((v,i)=>i%2?Math.round((v-6)*1e5)/1e5:v).join(' '):'')).join(' '));
+});

@@ -135,6 +135,12 @@
       <aside class="job-form" aria-label="Workbench controls">
         <div class="bench-rail-scroll">
         <header class="bench-brand"><span class="mark" aria-hidden="true">✦</span><div><p>VEC2LASER <span id="mode-label" hidden>· WEB</span></p><h1 id="job-title">Workbench</h1></div></header>
+        <div class="bench-tabs" role="tablist" aria-label="Workbench sidebar">
+          <button type="button" id="tab-project" role="tab" aria-controls="panel-project" aria-selected="true">Project</button>
+          <button type="button" id="tab-operations" role="tab" aria-controls="panel-operations" aria-selected="false" tabindex="-1">Operations</button>
+          <button type="button" id="tab-machine" role="tab" aria-controls="panel-machine" aria-selected="false" tabindex="-1">Machine</button>
+        </div>
+        <div id="panel-project" role="tabpanel" aria-labelledby="tab-project">
         <section class="bench-document" aria-label="Project">
           <div><h2 id="bench-project-name"></h2><p id="bench-project-meta"></p></div>
           <div class="bench-files">
@@ -144,6 +150,8 @@
           </div>
           <button id="open-studio" data-action="design">Open Design Studio <span aria-hidden="true">↗</span></button>
         </section>
+        </div>
+        <div id="panel-operations" role="tabpanel" aria-labelledby="tab-operations" hidden>
         <div id="bench-settings">
           <section id="bench-layer-panel" hidden>
             <div class="section-title"><h2>Assign operation</h2><output id="bench-selected"></output></div>
@@ -151,12 +159,12 @@
             <div id="bench-categories" class="bench-categories" role="group" aria-label="Operation categories">
               <button type="button" data-category="cut">Cut</button><button type="button" data-category="mark">Engrave outline</button><button type="button" data-category="engrave">Engrave fill</button><button type="button" data-category="score">Score</button><button type="button" data-category="ignore">Skip</button>
             </div>
-            <p class="job-help" id="bench-selection-help">Click artwork to select it. Shift-click to add to your selection.</p>
+            <p class="job-help" id="bench-selection-help" hidden></p>
             <button id="bench-split" type="button" hidden>Separate selected SVG</button>
             <button id="bench-segments" type="button" hidden>Separate path segments…</button>
             <details id="bench-layer-list"><summary>Layers</summary><ul id="bench-layers"></ul></details>
           </section>
-        <details class="image-settings" id="job-advanced"><summary>Operation settings</summary>
+        <details class="image-settings" id="job-advanced" open><summary>Operation settings</summary>
           <label class="stack">Category<select id="op-edit"><option value="engrave">Engrave fill</option><option value="mark">Engrave outline</option><option value="score">Score</option><option value="cut">Cut</option></select></label>
           <div class="fields">
             <label>Speed (mm/min) <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
@@ -166,6 +174,8 @@
           </div>
         </details>
         </div>
+        </div>
+        <div id="panel-machine" role="tabpanel" aria-labelledby="tab-machine" hidden>
         <div class="bench-device row-buttons"><button id="job-connect" type="button">Connect machine</button><button id="job-disconnect" type="button" disabled>Disconnect</button><span id="bench-device-badge" class="quiet"></span></div>
         <details id="bench-connection" class="bench-machine"><summary>Machine settings</summary>
           <div id="bench-area-inputs" class="fields">
@@ -179,7 +189,7 @@
           <p class="job-help">Configured limits are not measurements. Confirm work zero and physical clearance before starting.</p>
           <button type="button" id="adopt-travel" hidden>Apply reported travel to artboard</button>
         </section>
-        </details><div id="bench-run-row">
+        </details></div><div id="bench-run-row">
         <progress id="job-progress" max="1" value="0" hidden></progress>
         <label class="inline job-arm" id="job-arm-row" hidden><input type="checkbox" id="job-arm"> I verified the work origin, travel area, material settings, and physical safety controls.</label>
         <div class="job-run-actions"><button id="job-cancel" type="button" disabled>Cancel job</button></div></div>

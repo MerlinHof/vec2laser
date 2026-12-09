@@ -188,3 +188,13 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .bench-categories [data-category=mark]{--category:#6d48bf}
 .bench-categories button{text-align:left;padding-inline:9px}
 .bench-select-mode button{white-space:normal;line-height:1.15;min-height:32px}
+.bench-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--bg);border:1px solid var(--edge);border-radius:11px;margin-bottom:12px;position:sticky;top:0;z-index:4}
+.bench-tabs button{font-size:12px;font-weight:650;border:1px solid transparent;padding:8px 2px;background:none;color:var(--muted)}
+.bench-tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);border-color:var(--edge);box-shadow:0 1px 3px #0001}
+#panel-project .bench-document{border-top:0;padding-top:0}
+#panel-operations #bench-layer-panel{margin-top:0}
+#panel-machine .bench-device{margin-top:0}
+#workbench:not(.bench-has-plan) .job-metrics{display:none}
+#workbench .job-metrics span{border:0;padding:0 4px;font-variant-numeric:tabular-nums}
+#workbench:not(.has-artwork) #panel-operations:before{content:'Add artwork to assign operations.';color:var(--muted);font-size:12px}
+#workbench #job-preview [data-preview-kind=vector]{shape-rendering:geometricPrecision}

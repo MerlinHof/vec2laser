@@ -1,7 +1,7 @@
 import {DEMO} from './demo-config.mjs';
 import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,moveLayer,align,nodeMatrix,selectionBounds,bounds} from './model.mjs';
 import {roundedRectPath} from './vector.mjs';
-import {textOutline,textGlyphs,glyphStrokes,glyphJob} from './text-outline.mjs';
+import {textOutline,textGlyphs,glyphStrokes,glyphJob,naturalTextWidth} from './text-outline.mjs';
 import {createVectorEditor,inlineVectorSource,splitVectorSource,splitPathSegments} from './vector-editor.mjs';
 import {planJob} from './job.mjs';
 import {createMachine} from './machine.mjs';
@@ -235,7 +235,7 @@ function setSelection(ids){selection=new Set(ids);refresh();}
 function pick(id,add){const node=store.doc.items.find(n=>n.id===id);if(!node||node.hidden)return;
   if(add){if(selection.has(id))selection.delete(id);else selection.add(id);}else selection=new Set([id]);refresh();}
 function applySelection(fn,msg){const ids=editable().map(n=>n.id);if(!ids.length)return;commit(doc=>{const result=fn(doc,ids);if(Array.isArray(result))selection=new Set(result);},msg);}
-function centeredSize(type){return type==='text'?{w:68,h:13,text:'Your text',font:'sans-serif',name:'Text'}:type==='line'?{w:62,h:32,appearance:'outline'}:type==='ellipse'?{w:46,h:32}:{};}
+function centeredSize(type){return type==='text'?{w:naturalTextWidth('Your text','sans-serif',18),h:18,textFit:true,text:'Your text',font:'sans-serif',name:'Text'}:type==='line'?{w:62,h:32,appearance:'outline'}:type==='ellipse'?{w:46,h:32}:{};}
 function insert(type){
   if(type==='vector'){openVector();return;}
   const n=defaultNode(type,centeredSize(type));
@@ -244,6 +244,7 @@ function insert(type){
 }
 function coords(event){const p=stage.createSVGPoint();p.x=event.clientX;p.y=event.clientY;return p.matrixTransform(stage.getScreenCTM().inverse());}
 function applyScale(nodes,b,sx,sy){
+  if(Math.abs(sx-sy)>1e-6)for(const n of nodes)if(n.type==='text')n.textFit=false;
   for(const n of nodes){n.x=b.x+(n.x-b.x)*sx;n.y=b.y+(n.y-b.y)*sy;n.w=Math.max(.5,n.w*sx);n.h=Math.max(.5,n.h*sy);}
 }
 function startGesture(event,kind,base={}){
@@ -352,11 +353,12 @@ for(const key of propKeys){
         const old=source?.[key]??b[key],ratio=old>0?clamp(Math.max(.5,v)/old,.002,100):1;
         if(source){
           const n=nodes[0];n[key]=Math.max(.5,v);
-          if($('aspect').checked){const other=key==='w'?'h':'w';n[other]=Math.max(.5,n[other]*ratio);}
+          if($('aspect').checked){const other=key==='w'?'h':'w';n[other]=Math.max(.5,n[other]*ratio);}else if(n.type==='text')n.textFit=false;
         }else applyScale(nodes,b,ratio,ratio);
       }else if(source&&nodes.length===1){
         const n=nodes[0];if(['text','font'].includes(key)&&n[key]!==v)delete n.textOperations;
         n[key==='mode'?'appearance':key]=key==='angle'?((v%360)+360)%360:key==='name'?(v.trim()||'Untitled layer'):v;
+        if(n.type==='text'&&n.textFit&&['text','font'].includes(key))n.w=Math.max(.5,naturalTextWidth(n.text,n.font,n.h)??n.w);
       }
     });
   });
@@ -647,7 +649,7 @@ function paintPaths(target,plan,doc){
   for(const g of groups.values())target.append(svg('path',{d:g.commands.join(' '),fill:'none',
     stroke:categoryColor[g.mode],
     'stroke-opacity':g.raster?Math.max(.09,g.bucket/15):.95,
-    'stroke-width':g.raster?(plan.options.operations?.engrave?.spacing??.35)*.94:.38,'stroke-linecap':'round','stroke-linejoin':'round'}));
+    'stroke-width':g.raster?(plan.options.operations?.engrave?.spacing??.35)*.94:1.55,...(g.raster?{}:{'vector-effect':'non-scaling-stroke'}),'data-preview-kind':g.raster?'raster':'vector','stroke-linecap':'round','stroke-linejoin':'round'}));
 }
 function runBlock(){
   const s=machine.state;
@@ -675,7 +677,7 @@ function updateNextAction(running){
 }
 $('bench-next-action').addEventListener('click',async()=>{
   if($('bench-next-action').disabled)return;
-  const block=runBlock();if(block){status(block);return;}
+  const block=runBlock();if(block){if(block==='Connect your machine.')showBenchTab('machine');else if(block.startsWith('Verify output'))showBenchTab('operations');status(block);return;}
   try{await runPrepared();}catch(e){status(messageFor(e));}
   finally{updateJob();}
 });
@@ -753,6 +755,26 @@ const modeOf=n=>['guide','none','ignore'].includes(n?.mode)?'ignore':(n?.mode??'
 const benchPicked=new Set();
 let benchMode='objects',showFrame=false,benchZoom=1,benchPan={x:0,y:0},benchDrag=null,cachedBenchDoc=null,cachedBenchArtwork=null;
 const benchStage=$('job-preview');
+const benchTabs=['project','operations','machine'];
+let benchTab='project';
+function showBenchTab(key,focus=false){
+  benchTab=key;
+  for(const name of benchTabs){
+    const button=$('tab-'+name), active=name===key;
+    button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
+    $('panel-'+name).hidden=!active;
+    if(active&&focus)button.focus();
+  }
+}
+for(const [i,name] of benchTabs.entries()){
+  const button=$('tab-'+name);
+  button.onclick=()=>showBenchTab(name);
+  button.onkeydown=e=>{
+    const j=e.key==='Home'?0:e.key==='End'?2:e.key==='ArrowRight'?(i+1)%3:e.key==='ArrowLeft'?(i+2)%3:-1;
+    if(j>=0){e.preventDefault();showBenchTab(benchTabs[j],true);}
+  };
+}
+
 function benchEntries(items=store.doc.items,root=null,locked=false,disabledParent=null,parents=[]){
   return items.filter(n=>!n.hidden&&n.opacity!==0).flatMap(n=>{
     const row={n,root:root??n.id,locked:locked||!!n.locked,disabledParent,parents};
@@ -773,6 +795,7 @@ function selectedLeaves(){
 
 function pickBench(id,add=false){
   if(!add)benchPicked.clear();
+  if(id&&benchTab==='project')showBenchTab('operations');
   if(id){if(add&&benchPicked.has(id))benchPicked.delete(id);else benchPicked.add(id);}
   refreshBenchLayers();paintBenchSelection();updateJob();
 }
@@ -894,12 +917,13 @@ function benchPaint(n,root=n.id,skip=false){
   const g=paintNode(n,false,false,n.type==='svg');
   if(!g)return null;
   g.dataset.pick=n.id;g.dataset.root=root;
+  if(mode!=='engrave')for(const el of g.querySelectorAll('g,svg'))el.setAttribute('fill','none');
   const paths=Array.from(g.querySelectorAll(shapeSelector)).filter(el=>!el.closest('defs,clipPath,mask,marker,symbol,pattern'));
   for(const el of paths){
     // Leave original engraving artwork visible under a colored outline so holes and fills remain legible.
     el.setAttribute('stroke',categoryColor[mode]);el.setAttribute('stroke-width',1.55);
     el.setAttribute('vector-effect','non-scaling-stroke');
-    if(mode==='ignore'||mode==='cut'||mode==='score')el.setAttribute('fill','none');
+    if(mode!=='engrave')el.setAttribute('fill','none');
     if(mode==='ignore')el.setAttribute('stroke-dasharray','2 3');
     if(el.localName==='line'||el.getAttribute('fill')==='none')el.setAttribute('pointer-events','visibleStroke');
   }
@@ -1010,6 +1034,7 @@ function renderJobPreview(){
   $('job-duration').textContent=viewPlan?'≈ '+Math.ceil(viewPlan.estimatedSeconds/60)+' min':'—';
   $('job-count').textContent=viewPlan?viewPlan.operationCount.toLocaleString()+' passes':'';
   $('job-count').hidden=!viewPlan;
+  $('workbench').classList.toggle('showing-toolpaths',!!showPlan);
   document.body.classList.toggle('bench-has-plan',!!viewPlan);
   $('job-warnings').replaceChildren(...(viewPlan?.warnings??[]).map(w=>html('li',w)));
   updateJob();
