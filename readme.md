@@ -31,7 +31,7 @@ The Mac and Windows packages aren't signed for public distribution. If your syst
 - Studio rulers show artboard millimetres at any zoom. Drag the grip at the left of a layer to reorder it among its siblings, or focus the grip and press Up or Down.
 - For a straight-segment vector, enter **Edit vector points** and select a corner to override its radius in millimetres. Leave it blank to inherit the layer radius, or enter 0 to keep that corner sharp.
 - To make a clipping mask, select the artwork and a rectangle or ellipse above it, then choose **Use as mask**. The mask remains editable and is included in design SVG and PNG exports. The Workbench applies the same masks to its preview, engraving and cut paths. A mask crops existing strokes; it does not add a cut along the mask edge.
-- In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** shows a loose, rounded exterior silhouette without interior holes.
+- In Workbench, drag artwork to move the whole design, or enter its top-left X/Y in **Prepare → Design position**. Drag empty space or hold Space and drag over artwork to pan. Scroll to zoom, or use **Fit** to recenter. **Outline** shows a loose, rounded exterior silhouette without interior holes.
 - Images support fill engraving and outline cutting. Cut follows all alpha contours on transparent images, including holes, and the image edge on opaque images. Red lines show these contours on the canvas. Complex SVG filters, masks and clipping may need to be flattened in the source application.
 
 </details>

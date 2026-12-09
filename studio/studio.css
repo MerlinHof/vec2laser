@@ -357,3 +357,5 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .canvas-rulers{z-index:1}.canvas-rulers text{fill:var(--ink)}
 
 .ruler-zero{fill:none;stroke:var(--blue);stroke-width:1.75}
+
+#job-preview.bench-moving-design,#job-preview.bench-moving-design [data-pick]{cursor:move}
