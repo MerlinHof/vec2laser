@@ -80,7 +80,11 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
     if(points&&active){
       const commands=edit.temp??geometry(sameNode())[edit.index],c=commands?.[active.index];
       if(c&&c.values[active.point]!==undefined){
-        for(const [id,k] of [['point-x',0],['point-y',1]])if(document.activeElement!==$(id))$(id).value=Math.round(c.values[active.point+k]*1000)/1000;
+        const matrix=pointToArtboard();
+        if(matrix){
+          const p=world(matrix,c.values.slice(active.point,active.point+2));
+          for(const [id,k] of [['point-x','x'],['point-y','y']])if(document.activeElement!==$(id))$(id).value=Math.round(p[k]*1000)/1000;
+        }
         $('point-add').disabled=!incoming(commands,active.index)||!['L','Q','C'].includes(c.type);
         $('point-delete').disabled=active.point!==c.values.length-2||['M','Z'].includes(c.type)||commands.filter(c=>c.type!=='M'&&c.type!=='Z').length<2;
       }else {$('point-controls').hidden=true;}
@@ -98,6 +102,12 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
   function renderedVector(id,index){
     const layer=[...artwork.children].find(n=>n.dataset.id===id),root=layer?.querySelector('svg');
     return root?vectorElements(root).filter(el=>!el.classList.contains('hit-stroke'))[index]:null;
+  }
+  // SVG coordinates may be in arbitrary viewBox units. Use the same
+  // transforms as the canvas to express an anchor in artboard millimetres.
+  function pointToArtboard(){
+    const shape=renderedVector(edit.id,edit.index)?.getScreenCTM(),board=B();
+    return shape&&board?board.inverse().multiply(shape):null;
   }
   function editMode(n,target){
     if(mode==='points'&&sameNode()===n&&!target)return cancel();
@@ -148,11 +158,13 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
     if(c.type==='C'||c.type==='Q'){values[point-2]+=dx;values[point-1]+=dy;}
     if(after?.type==='C'){after.values[0]+=dx;after.values[1]+=dy;}
   }
-  for(const [id,k] of [['point-x',0],['point-y',1]])$(id).onchange=e=>{
+  for(const [id,k] of [['point-x','x'],['point-y','y']])$(id).onchange=e=>{
     if(!active||!edit||!Number.isFinite(e.target.valueAsNumber))return;
     const commands=clone(geometry(sameNode())[edit.index]),p=commands[active.index].values.slice(active.point,active.point+2);
-    p[k]=e.target.valueAsNumber;
-    move(commands,active.index,active.point,...p);
+    const matrix=pointToArtboard();if(!matrix)return;
+    const mm=world(matrix,p);mm[k]=e.target.valueAsNumber;
+    const local=mm.matrixTransform(matrix.inverse());
+    move(commands,active.index,active.point,local.x,local.y);
     try{save(commands);}catch(error){status(error.message);}
   };
   $('pen-cancel').onclick=()=>{cancel();focusCanvas();};
