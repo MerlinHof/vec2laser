@@ -2,6 +2,6 @@
 // shared artwork planner; this boundary never pretends that a machine is attached.
 export function createMachine(){
   const state=Object.freeze({status:'disconnected',transport:null,settings:null,controller:null,sent:0,total:0});
-  const unavailable=async()=>{throw Error('Connect your machine in the desktop app to perform machine operations.');};
+  const unavailable=async()=>{throw Error('USB connection is unavailable here.');};
   return {state,connectSerial:unavailable,run:unavailable,cancel:unavailable,disconnect:unavailable};
 }

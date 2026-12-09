@@ -107,14 +107,15 @@
         <div id="vector-properties" hidden>
           <div id="vector-attributes" class="vector-attributes"></div>
           <div class="row-buttons"><button id="vector-to-path" type="button">Convert to path</button><button id="vector-delete" type="button">Remove element</button></div>
+            <div id="vector-round" class="corner-fields" hidden>
+              <h3>Round corners</h3><div class="fields"><label>Radius (path units)<input id="vector-radius" type="number" min=".01" max="10000" value="4" step="any" required></label><label>Smoothing (%)<input id="vector-smoothing" type="number" min="0" max="100" value="0" step="1" required></label></div>
+              <button id="vector-round-apply" type="button">Apply rounding</button>
+            </div>
           <div id="vector-path-fields" hidden>
             <label class="stack">Segment or anchor<select id="vector-segment"></select></label>
             <label id="vector-kind-row" class="stack">Segment type<select id="vector-kind"><option value="L">Straight line</option><option value="Q">Quadratic Bézier</option><option value="C">Cubic Bézier</option><option value="A">Elliptical arc</option></select></label>
             <div class="fields" id="vector-coordinates"></div>
-            <div id="vector-round" class="corner-fields" hidden>
-              <h3>Round corners</h3><div class="fields"><label>Radius (SVG units)<input id="vector-radius" type="number" min=".01" max="10000" value="4" step="any" required></label><label>Smoothing (%)<input id="vector-smoothing" type="number" min="0" max="100" value="0" step="1" required></label></div>
-              <button id="vector-round-apply" type="button">Round corners</button>
-            </div>
+
           </div>
         </div>
       </section>
@@ -128,7 +129,7 @@
         <div id="workbench-empty" class="job-empty">
           <div class="canvas-empty-card"><span class="eyebrow">LASER WORKBENCH</span><h2>Start with artwork</h2><p>Drop an image or SVG onto the canvas, or draw in Design Studio.</p><div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Open sample</button></div></div>
         </div>
-        <div class="bench-canvas-tools"><button type="button" id="bench-pan" aria-pressed="false" title="Drag to pan · hold Space for temporary pan">Pan</button><button type="button" id="bench-frame" aria-pressed="false">Outline preview</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output></div>
+        <div class="bench-canvas-tools"><button type="button" id="bench-pan" aria-pressed="false" title="Drag to pan · hold Space for temporary pan">Pan</button><button type="button" id="bench-frame" aria-pressed="false">Outline</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output></div>
         <div class="bench-canvas-note"><p id="job-notice" role="status" hidden></p><p class="bench-status" id="bench-status" role="status"></p></div>
       </section>
       <aside class="job-form" aria-label="Workbench controls">
@@ -146,9 +147,9 @@
         <div id="bench-settings">
           <section id="bench-layer-panel" hidden>
             <div class="section-title"><h2>Assign operation</h2><output id="bench-selected"></output></div>
-            <div class="bench-select-mode" role="group" aria-label="Selection mode"><button type="button" id="bench-groups" aria-pressed="true">Objects</button><button type="button" id="bench-elements" aria-pressed="false">Paths</button></div>
+            <div class="bench-select-mode" role="group" aria-label="Selection mode"><button type="button" id="bench-groups" aria-pressed="true">Objects</button><button type="button" id="bench-elements" aria-pressed="false">Letters / paths</button><button type="button" id="bench-strokes" aria-pressed="false">Strokes</button></div>
             <div id="bench-categories" class="bench-categories" role="group" aria-label="Operation categories">
-              <button type="button" data-category="cut">Cut</button><button type="button" data-category="engrave">Engrave</button><button type="button" data-category="score">Score</button><button type="button" data-category="ignore">Skip</button>
+              <button type="button" data-category="cut">Cut</button><button type="button" data-category="mark">Engrave outline</button><button type="button" data-category="engrave">Engrave fill</button><button type="button" data-category="score">Score</button><button type="button" data-category="ignore">Skip</button>
             </div>
             <p class="job-help" id="bench-selection-help">Click artwork to select it. Shift-click to add to your selection.</p>
             <button id="bench-split" type="button" hidden>Separate selected SVG</button>
@@ -156,23 +157,21 @@
             <details id="bench-layer-list"><summary>Layers</summary><ul id="bench-layers"></ul></details>
           </section>
         <details class="image-settings" id="job-advanced"><summary>Operation settings</summary>
-          <label class="stack">Category<select id="op-edit"><option value="engrave">Engrave</option><option value="score">Score</option><option value="cut">Cut</option></select></label>
+          <label class="stack">Category<select id="op-edit"><option value="engrave">Engrave fill</option><option value="mark">Engrave outline</option><option value="score">Score</option><option value="cut">Cut</option></select></label>
           <div class="fields">
             <label>Speed (mm/min) <input id="job-feed" type="number" min="1" max="10000" value="600" step="1"></label>
-            <label>Laser output (S) <input id="job-power" type="number" min="1" max="10000" value="200" step="1"></label>
+            <label>Laser output (S, not %) <input id="job-power" type="number" min="1" max="10000" value="200" step="1"></label>
             <label id="job-spacing-row">Line spacing (mm) <input id="job-spacing" type="number" min="0.05" max="5" value="0.35" step="0.05"></label>
             <label>Passes <input id="job-passes" type="number" min="1" max="8" value="1" step="1"></label>
           </div>
-          <p class="job-help">Output S is a controller value, not a percent. On USB, enter verified output for each operation you use.</p>
         </details>
         </div>
-        <div class="bench-device row-buttons"><button id="job-connect" type="button">Connect via USB</button><button id="job-disconnect" type="button" disabled>Disconnect</button><span id="bench-device-badge" class="quiet"></span></div>
+        <div class="bench-device row-buttons"><button id="job-connect" type="button">Connect machine</button><button id="job-disconnect" type="button" disabled>Disconnect</button><span id="bench-device-badge" class="quiet"></span></div>
         <details id="bench-connection" class="bench-machine"><summary>Machine settings</summary>
           <div id="bench-area-inputs" class="fields">
             <label>Work area width (mm)<input type="number" id="bench-width" min="10" max="2000" step="any"></label>
             <label>Work area height (mm)<input type="number" id="bench-height" min="10" max="2000" step="any"></label>
           </div>
-          <p class="job-help">Work area is saved with the project. Detected controller settings are read-only.</p>
         <p id="job-machine-state" tabindex="-1" role="status">Disconnected</p>
         <section id="machine-profile" class="machine-profile" aria-label="Controller profile" hidden>
           <div class="eyebrow">READ FROM CONTROLLER</div>

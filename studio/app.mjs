@@ -1,7 +1,7 @@
 import {DEMO} from './demo-config.mjs';
 import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,moveLayer,align,nodeMatrix,selectionBounds,bounds} from './model.mjs';
 import {roundedRectPath} from './vector.mjs';
-import {textOutline} from './text-outline.mjs';
+import {textOutline,textGlyphs,glyphStrokes,glyphJob} from './text-outline.mjs';
 import {createVectorEditor,inlineVectorSource,splitVectorSource,splitPathSegments} from './vector-editor.mjs';
 import {planJob} from './job.mjs';
 import {createMachine} from './machine.mjs';
@@ -355,7 +355,8 @@ for(const key of propKeys){
           if($('aspect').checked){const other=key==='w'?'h':'w';n[other]=Math.max(.5,n[other]*ratio);}
         }else applyScale(nodes,b,ratio,ratio);
       }else if(source&&nodes.length===1){
-        const n=nodes[0];n[key==='mode'?'appearance':key]=key==='angle'?((v%360)+360)%360:key==='name'?(v.trim()||'Untitled layer'):v;
+        const n=nodes[0];if(['text','font'].includes(key)&&n[key]!==v)delete n.textOperations;
+        n[key==='mode'?'appearance':key]=key==='angle'?((v%360)+360)%360:key==='name'?(v.trim()||'Untitled layer'):v;
       }
     });
   });
@@ -564,7 +565,7 @@ $('vector-open').addEventListener('click',()=>{
   const n=single();if(!n||n.locked)return;
   if(n.type==='svg')openVector(n);
   else if(n.type==='text'){
-    try{const src=outlinedTextSource(n);commit(d=>{const el=d.items.find(i=>i.id===n.id);el.type='svg';el.src=src;delete el.text;delete el.font;},'Converted text to editable outlines. Undo to restore live text.');}
+    try{const src=outlinedTextSource(n);commit(d=>{const el=d.items.find(i=>i.id===n.id);el.type='svg';el.src=src;delete el.text;delete el.font;delete el.textOperations;},'Converted text to editable outlines. Undo to restore live text.');}
     catch(e){status(messageFor(e));}
   }
 });
@@ -585,7 +586,7 @@ const machineBusy=s=>['connecting','starting','running','finishing','stopping'].
 const machine=createMachine({onState:updateMachine,...(DEMO?{serial:null}:{})});
 if(DEMO){
   $('mode-label').hidden=false;
-  $('job-connect').hidden=true;
+
 }
 const jobFields={feed:'job-feed',power:'job-power',spacing:'job-spacing',passes:'job-passes'};
 const confirmedPower=new Set();
@@ -603,9 +604,11 @@ function showOperation(mode){
 function activeOperations(){
   const modes=new Set();
   const visit=n=>{
-    if(n.hidden||n.opacity===0||['ignore','guide'].includes(n.mode))return;
+    if(n.hidden||n.opacity===0||n.mode==='guide'||n.mode==='ignore'&&!n.textOperations)return;
     if(n.type==='group')n.children.forEach(visit);
-    else if(['engrave','score','cut'].includes(n.mode))modes.add(n.mode);
+    else if(n.type==='text'&&n.textOperations){
+      for(const g of textGlyphs(n)??[])for(const {mode} of glyphJob(n,g))if(['engrave','mark','score','cut'].includes(mode))modes.add(mode);
+    }else if(['engrave','mark','score','cut'].includes(n.mode))modes.add(n.mode);
   };
   store.doc.items.forEach(visit);return [...modes];
 }
@@ -628,7 +631,6 @@ function clearJob(){
 function readPlanSettings(){
   const operations=Object.fromEntries(activeOperations().map(mode=>{
     const settings=profileFor(mode);
-
     return [mode,settings];
   }));
   return {operations,origin:'bottom-left',maxS:machine.state.settings?.maxPower??1000,maxFeed:Math.max(1,...Object.values(operations).map(o=>o.feed))};
@@ -649,8 +651,7 @@ function paintPaths(target,plan,doc){
 }
 function runBlock(){
   const s=machine.state;
-  if(DEMO)return 'Connect your machine in the desktop app to start a job.';
-  if(s.transport!=='serial')return 'Connect your machine via USB to start a job.';
+  if(s.transport!=='serial')return 'Connect your machine.';
   if(!['ready','complete'].includes(s.status))return 'Wait for the connected machine to be ready.';
   if(!viewPlan||viewPlan.doc!==store.doc||previewArtwork)return 'Preview the current job before starting.';
   if(missingLaserSetting(s.settings?.maxPower??1000))return 'Verify output in Operation settings before starting.';
@@ -692,13 +693,11 @@ function updateJob(){
   const serial=s.transport==='serial';
   $('job-arm-row').hidden=!serial;
   $('adopt-travel').disabled=running;
-  const hasSerial=!DEMO&&!!navigator.serial;
-  $('job-connect').hidden=DEMO||!!s.transport;
-  $('bench-device-badge').textContent=DEMO?'No machine access in browser':s.transport==='serial'?'USB connected':hasSerial?'No machine connected':'USB unavailable';
-  $('job-connect').disabled=!hasSerial||running||busy;
+  $('job-connect').hidden=!!s.transport;
+  $('bench-device-badge').textContent=s.transport==='serial'?'Connected':'Disconnected';
+  $('job-connect').disabled=running||busy;
   $('job-disconnect').hidden=!s.transport||DEMO;
 
-  $('job-connect').title=hasSerial?'':'Laser connection requires a desktop browser with Web Serial';
   $('job-disconnect').disabled=!s.transport||running;
   $('job-cancel').disabled=!['starting','running','finishing'].includes(s.status);
   $('job-cancel').hidden=$('job-cancel').disabled;
@@ -748,24 +747,30 @@ function updateMachine(s){
   if(stateChanged||machineBusy(s))$('job-arm').checked=false;
   updateJob();
 }
-const layerModes=[['cut','Cut'],['engrave','Engrave'],['score','Score (line engrave)'],['ignore','Skip']];
-const categoryColor={cut:'#d04454',engrave:'#236dc2',score:'#168565',ignore:'#777e85'};
+const layerModes=[['cut','Cut'],['mark','Engrave outline'],['engrave','Engrave fill'],['score','Score'],['ignore','Skip']];
+const categoryColor={mark:'#6d48bf',cut:'#d04454',engrave:'#236dc2',score:'#168565',ignore:'#777e85'};
 const modeOf=n=>['guide','none','ignore'].includes(n?.mode)?'ignore':(n?.mode??'score');
 const benchPicked=new Set();
 let benchMode='objects',showFrame=false,benchZoom=1,benchPan={x:0,y:0},benchDrag=null,cachedBenchDoc=null,cachedBenchArtwork=null;
 const benchStage=$('job-preview');
-function benchEntries(items=store.doc.items,root=null,locked=false,disabledParent=null){
+function benchEntries(items=store.doc.items,root=null,locked=false,disabledParent=null,parents=[]){
   return items.filter(n=>!n.hidden&&n.opacity!==0).flatMap(n=>{
-    const row={n,root:root??n.id,locked:locked||!!n.locked,disabledParent};
-    return [row,...(n.children?benchEntries(n.children,row.root,row.locked,['ignore','guide'].includes(n.mode)?n.mode:disabledParent):[])];
+    const row={n,root:root??n.id,locked:locked||!!n.locked,disabledParent,parents};
+    if(n.children)return [row,...benchEntries(n.children,row.root,row.locked,['ignore','guide'].includes(n.mode)?n.mode:disabledParent,[...parents,n.id])];
+    if(n.type!=='text'||benchMode==='objects'||n.mode==='guide')return [row];
+    const glyphs=textGlyphs(n);
+    if(!glyphs?.length)return [row];
+    return glyphs.flatMap(g=>{
+      const parts=benchMode==='strokes'?glyphStrokes(g):[g];
+      return parts.map((p,i)=>({...row,owner:n.id,key:p.key,n:{id:n.id+'#'+p.key,type:'text-part',name:n.name+' · '+g.char+(benchMode==='strokes'?' '+(i+1):''),mode:n.textOperations?.[p.key]??n.textOperations?.[g.key]??n.mode}}));
+    });
   });
 }
 function selectedBench(){return benchEntries().filter(row=>benchPicked.has(row.n.id));}
 function selectedLeaves(){
-  const rows=benchEntries(),active=new Set(benchPicked);
-  const ahead=items=>{for(const n of items)if(!n.hidden&&n.opacity!==0){if(active.has(n.id)&&n.children){for(const leaf of benchEntries(n.children))active.add(leaf.n.id);}if(n.children)ahead(n.children);}};ahead(store.doc.items);
-  return rows.filter(x=>active.has(x.n.id)&&!x.n.children&&!x.locked&&!['ignore','guide'].includes(x.disabledParent));
+  return benchEntries().filter(x=>(benchPicked.has(x.n.id)||benchPicked.has(x.root)||x.parents.some(id=>benchPicked.has(id)))&&!x.n.children&&!x.locked&&!['ignore','guide'].includes(x.disabledParent));
 }
+
 function pickBench(id,add=false){
   if(!add)benchPicked.clear();
   if(id){if(add&&benchPicked.has(id))benchPicked.delete(id);else benchPicked.add(id);}
@@ -775,24 +780,37 @@ function updateBenchControls(running){
   const leaves=selectedLeaves(),blocked=running||busy||(viewPlan&&!previewArtwork);
   for(const button of $('bench-categories').querySelectorAll('button')){
     const mode=button.dataset.category;
-    button.disabled=blocked||!leaves.length||(['score','cut'].includes(mode)&&leaves.some(({n})=>n.type==='image'||(n.type==='text'&&!textOutline(n))));
+    button.disabled=blocked||!leaves.length||(mode==='engrave'&&benchMode==='strokes'&&leaves.some(({key})=>key)||['score','cut','mark'].includes(mode)&&leaves.some(({n})=>n.type==='image'||(n.type==='text'&&!textOutline(n))));
     button.setAttribute('aria-pressed',String(leaves.length>0&&leaves.every(({n})=>modeOf(n)===mode)));
   }
-  for(const id of ['bench-groups','bench-elements','bench-split','bench-segments'])$(id).disabled=blocked;
+  for(const id of ['bench-groups','bench-elements','bench-strokes','bench-split','bench-segments'])$(id).disabled=blocked;
   for(const id of ['bench-width','bench-height'])$(id).disabled=running||busy;
 }
 function assignBench(mode){
-  const ids=new Set(selectedLeaves().map(({n})=>n.id));
-  if(!ids.size)return;
+  const leaves=selectedLeaves();if(!leaves.length)return;
+  const byOwner=new Map();
+  for(const row of leaves){const id=row.owner??row.n.id;if(!byOwner.has(id))byOwner.set(id,[]);byOwner.get(id).push(row);}
   commit(doc=>{
     function walk(items){
       for(const n of items){
-        if(n.children)walk(n.children);
-        else if(ids.has(n.id))n.mode=mode;
+        if(n.children){walk(n.children);continue;}
+        const rows=byOwner.get(n.id);if(!rows)continue;
+        if(!rows[0].key){n.mode=mode;delete n.textOperations;continue;}
+        n.textOperations??={};
+        for(const {key} of rows){
+          if(key.split('.').length===2)for(const child of Object.keys(n.textOperations))if(child.startsWith(key+'.'))delete n.textOperations[child];
+          const whole=key.split('.').slice(0,2).join('.');
+          if(key!==whole&&!Object.keys(n.textOperations).some(k=>k.startsWith(whole+'.'))){
+            // Switching a filled letter to individual strokes is explicit: keep the
+            // other strokes skipped until the user assigns them.
+            if((n.textOperations[whole]??n.mode)==='engrave')n.textOperations[whole]='ignore';
+          }
+          n.textOperations[key]=mode;
+        }
       }
     }
     walk(doc.items);
-  },'Assigned '+layerModes.find(([id])=>id===mode)[1]+' to '+ids.size+(ids.size===1?' element':' elements'));
+  },'');
   if(mode!=='ignore'){showOperation(mode);updateJob();}
 }
 $('bench-categories').addEventListener('click',e=>{const b=e.target.closest('button[data-category]');if(b&&!b.disabled)assignBench(b.dataset.category);});
@@ -801,10 +819,13 @@ function switchBenchMode(mode){
   benchMode=mode;benchPicked.clear();
   $('bench-groups').setAttribute('aria-pressed',String(mode==='objects'));
   $('bench-elements').setAttribute('aria-pressed',String(mode==='paths'));
+  $('bench-strokes').setAttribute('aria-pressed',String(mode==='strokes'));
+  cachedBenchDoc=null;renderJobPreview();
   refreshBenchLayers();paintBenchSelection();updateJob();
 }
 $('bench-groups').onclick=()=>switchBenchMode('objects');
 $('bench-elements').onclick=()=>switchBenchMode('paths');
+$('bench-strokes').onclick=()=>switchBenchMode('strokes');
 function refreshBenchLayers(){
   const rows=benchEntries(), visible=new Set(rows.map(({n})=>n.id));
   for(const id of benchPicked)if(!visible.has(id))benchPicked.delete(id);
@@ -813,10 +834,10 @@ function refreshBenchLayers(){
   const [picked]=selectedBench(),one=benchPicked.size===1?picked:null;
   $('bench-split').hidden=!(one&&!picked.locked&&picked.n.type==='svg');
   $('bench-segments').hidden=$('bench-split').hidden||benchMode!=='paths';
-  $('bench-selection-help').textContent=one?.n.type==='text'?(textOutline(one.n)?'Text stays editable. Cut and Score follow the letter outlines.':'Unsupported or blank text. Use supported characters or import outlined SVG artwork.'):
-    benchMode==='paths'?'Click a path or shape inside a group. Separate an SVG to assign its internal paths.':'Click an object. Shift-click to add or remove objects.';
+  $('bench-selection-help').hidden=benchMode!=='strokes'||!one?.key;
+  $('bench-selection-help').textContent='Strokes do not support fill.';
   const list=$('bench-layers'),focused=list.contains(document.activeElement)?document.activeElement.dataset.layerPick:null;
-  list.replaceChildren(...rows.filter(({n,root})=>benchMode==='paths'?!n.children:n.id===root).map(({n})=>{
+  list.replaceChildren(...rows.filter(({n,root})=>benchMode!=='objects'?!n.children:n.id===root).map(({n})=>{
     const row=html('li'),b=html('button',n.name),dot=html('span',n.children?'Group':(layerModes.find(([mode])=>mode===modeOf(n))?.[1]??''));
     b.type='button';b.dataset.layerPick=n.id;b.title=n.name;b.setAttribute('aria-pressed',String(benchPicked.has(n.id)));
     dot.dataset.categoryDot='';row.append(b,dot);return row;
@@ -858,6 +879,18 @@ function benchPaint(n,root=n.id,skip=false){
     n.children.forEach(c=>{const item=benchPaint(c,root,skip||['ignore','guide'].includes(n.mode));if(item)g.append(item);});
     return g;
   }
+  if(n.type==='text'&&(benchMode!=='objects'||n.textOperations)&&textGlyphs(n)?.length){
+    const g=svg('g',{transform:'matrix('+nodeMatrix(n).join(' ')+')'});
+    for(const letter of textGlyphs(n)){
+      const paths=benchMode==='strokes'?glyphStrokes(letter):benchMode==='objects'&&n.textOperations?glyphJob(n,letter):[letter];
+      for(const part of paths){
+        const assigned=skip?'ignore':(part.mode??n.textOperations?.[part.key]??n.textOperations?.[letter.key]??mode);
+        const child=svg('g',{'data-pick':benchMode==='objects'?n.id:n.id+'#'+part.key,'data-root':root});
+        child.append(svg('path',{d:part.d,stroke:categoryColor[assigned]??categoryColor.ignore,fill:assigned==='engrave'&&benchMode!=='strokes'&&n.appearance!=='outline'?n.fill:'none','stroke-width':1.55,'vector-effect':'non-scaling-stroke','stroke-dasharray':assigned==='ignore'?'2 3':'none'}));
+        addPickMargins(child);g.append(child);
+      }
+    }return g;
+  }
   const g=paintNode(n,false,false,n.type==='svg');
   if(!g)return null;
   g.dataset.pick=n.id;g.dataset.root=root;
@@ -878,7 +911,7 @@ function benchPaint(n,root=n.id,skip=false){
 function paintBenchSelection(){
   if(!cachedBenchArtwork)return;
   for(const el of cachedBenchArtwork.querySelectorAll('[data-pick]'))
-    el.classList.toggle('bench-picked',benchPicked.has(benchMode==='paths'?el.dataset.pick:el.dataset.root));
+    el.classList.toggle('bench-picked',benchPicked.has(benchMode==='objects'?el.dataset.root:el.dataset.pick));
 }
 function updateBenchView(){
   const d=store.doc,r=benchStage.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -933,7 +966,7 @@ benchStage.addEventListener('pointerleave',()=>{if(benchDrag&&!benchDrag.moving)
 benchStage.addEventListener('click',e=>{
   if(benchClickSuppressed||hand||e.altKey||busy||machineBusy(machine.state)||viewPlan&&!previewArtwork)return;
   const hit=e.target.closest('[data-pick]');
-  pickBench(hit?.dataset[benchMode==='paths'?'pick':'root'],e.shiftKey||e.ctrlKey||e.metaKey);
+  pickBench(hit?.dataset[benchMode==='objects'?'root':'pick'],e.shiftKey||e.ctrlKey||e.metaKey);
 });
 benchStage.addEventListener('keydown',e=>{if(e.key==='Escape'){handMode(false);pickBench(null);}});
 $('bench-frame').onclick=()=>{showFrame=!showFrame;renderJobPreview();};
@@ -964,17 +997,17 @@ function renderJobPreview(){
   if(showPlan)paintPaths(target,viewPlan,d);
   else if(d.items.length){target.append(cachedBenchArtwork);paintBenchSelection();}
   if(showFrame){
-    const boxes=d.items.filter(n=>!n.hidden&&n.opacity!==0).map(bounds);
-    if(boxes.length){
-      const x=Math.min(...boxes.map(b=>b.left)),y=Math.min(...boxes.map(b=>b.top));
-      const w=Math.max(...boxes.map(b=>b.right))-x,h=Math.max(...boxes.map(b=>b.bottom))-y;
-      target.append(svg('rect',{x,y,width:w,height:h,fill:'none',stroke:'#168565','stroke-width':2,'vector-effect':'non-scaling-stroke','stroke-dasharray':'6 4','pointer-events':'none'}));
+    const bounds=showPlan?viewPlan.bounds:null;
+    const b=bounds?{x:bounds.minX,y:d.height-bounds.maxY,width:bounds.maxX-bounds.minX,height:bounds.maxY-bounds.minY}:cachedBenchArtwork.getBBox();
+    if(b.width||b.height){
+      const pad=(benchStage.getScreenCTM()?.a||1)>0?4/(benchStage.getScreenCTM()?.a||1):2;
+      target.append(svg('rect',{id:'visible-outline',x:b.x-pad,y:b.y-pad,width:b.width+2*pad,height:b.height+2*pad,fill:'none',stroke:'#138266','stroke-width':2,'vector-effect':'non-scaling-stroke','stroke-dasharray':'6 4','pointer-events':'none'}));
     }
   }
   $('bench-frame').setAttribute('aria-pressed',String(showFrame));
   $('job-show-canvas').textContent=previewArtwork?'Show toolpaths':'Edit assignments';
-  $('job-distance').textContent=viewPlan?viewPlan.distance.toFixed(0)+' mm marked':'Distance —';
-  $('job-duration').textContent=viewPlan?'≈ '+Math.ceil(viewPlan.estimatedSeconds/60)+' min':'Time —';
+  $('job-distance').textContent=viewPlan?viewPlan.distance.toFixed(0)+' mm marked':'—';
+  $('job-duration').textContent=viewPlan?'≈ '+Math.ceil(viewPlan.estimatedSeconds/60)+' min':'—';
   $('job-count').textContent=viewPlan?viewPlan.operationCount.toLocaleString()+' passes':'';
   $('job-count').hidden=!viewPlan;
   document.body.classList.toggle('bench-has-plan',!!viewPlan);
@@ -995,7 +1028,7 @@ async function generatePlan(){
     const plan=await planJob(doc,options);
     if(revision!==planRevision||doc!==store.doc)return;
     viewPlan={...plan,doc,options,canvas:false};
-    $('job-notice').hidden=false;$('job-notice').textContent='Blue: engrave · Green: score · Red: cut. Time excludes acceleration and controller delays.';
+    $('job-notice').hidden=true;
   }catch(error){if(revision===planRevision){$('job-notice').hidden=false;$('job-notice').textContent=messageFor(error);}}
   finally{busy=false;renderJobPreview();}
 }
@@ -1031,9 +1064,10 @@ for(const [key,id] of Object.entries(jobFields)){
   });
 }
 $('job-arm').addEventListener('change',updateJob);
-function machineAction(fn){return async()=>{try{await fn();}catch(e){$('job-machine-state').textContent=messageFor(e);}finally{updateJob();}};}
+function machineAction(fn){return async()=>{try{await fn();}catch(e){$('job-machine-state').textContent=messageFor(e);status(messageFor(e));}finally{updateJob();}};}
 $('job-connect').addEventListener('click',machineAction(async()=>{
-  if(DEMO||busy)return;
+  if(busy)return;
+  if(DEMO||!navigator.serial)throw Error('USB connection is unavailable here.');
   confirmedPower.clear();
   await machine.connectSerial();
   showOperation(activeOperations()[0]??'engrave');$('job-advanced').open=true;

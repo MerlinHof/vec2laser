@@ -99,6 +99,8 @@ function splitSource(src,segments){
 }
 export function createVectorEditor($,{apply}){
   const stage=$('vector-stage'),dialog=$('vector-dialog'),picker=$('vector-elements');
+  const roundingBases=new WeakMap();
+  const canRound=c=>c.length>0&&c.every(x=>['M','L','Z'].includes(x.type));
   let root,layerId,selected=null,segment=0,commands=[],drawPoints=null,drag=null,clone,overlay,pairs=[],sceneBox,dirty=false,creating=false;
   const notice=s=>$('vector-status').textContent=s;
   function activeMatrix(){
@@ -195,7 +197,7 @@ export function createVectorEditor($,{apply}){
     picker.replaceChildren(option('Choose an element',''),...items);
     picker.value=String(pairs.findIndex(([o])=>o===selected));if(picker.selectedIndex<0)picker.value='';
     $('vector-properties').hidden=!selected;$('vector-path-fields').hidden=!commands.length;
-    $('vector-round').hidden=!commands.length||commands.some(c=>!['M','L','Z'].includes(c.type));
+    $('vector-round').hidden=!selected||!canRound(commands)&&!roundingBases.has(selected)&&!['polygon','polyline','rect'].includes(selected.localName);
     $('vector-close-path').disabled=!drawPoints||drawPoints.length<3;
     $('vector-finish-path').disabled=!drawPoints||drawPoints.length<2;
     $('vector-draw').setAttribute('aria-pressed',String(!!drawPoints));
@@ -288,8 +290,13 @@ export function createVectorEditor($,{apply}){
     try{
       const radius=$('vector-radius'),smooth=$('vector-smoothing');
       if(!radius.reportValidity()||!smooth.reportValidity())return;
-      commands=roundPolyline(commands,radius.valueAsNumber,smooth.valueAsNumber/100);segment=0;
-      writePath();panel();handles();notice('Corners rounded. Drag Bézier handles to refine them.');
+      if(!commands.length&&['polygon','polyline','rect'].includes(selected?.localName))convert();
+      const saved=roundingBases.get(selected),current=serializePath(commands);
+      const base=saved?.output===current?saved.base:commands;
+      const next=roundPolyline(base,radius.valueAsNumber,smooth.valueAsNumber/100);
+      const output=serializePath(next);
+      commands=next;segment=0;writePath();roundingBases.set(selected,{base,output});
+      panel();handles();notice('Corners rounded. Change the radius or smoothing to refine them.');
     }catch(error){notice(error.message);}
   });
   $('vector-to-path').addEventListener('click',()=>{try{convert();}catch(e){notice(e.message);}});

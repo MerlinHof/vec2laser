@@ -72,3 +72,10 @@ test('editable text is cut from vector contours and preserves letter counters',a
   assert.equal(job.paths.length,3);
   assert(job.paths.every(({mode,points})=>mode==='cut'&&points[0].x===points.at(-1).x&&points[0].y===points.at(-1).y));
 });
+
+test('individual letters and strokes get distinct vector operations without rasterizing',async()=>{
+  const text={...rect,type:'text',name:'Letters',text:'BB',mode:'ignore',
+    textOperations:{'0.0':'mark','0.1.0':'score','0.1.1':'cut'}};
+  const job=await planJob({width:100,height:75,items:[text]},{operations:{}});
+  assert.deepEqual(job.paths.map(x=>x.mode),['mark','mark','mark','score','cut']);
+});

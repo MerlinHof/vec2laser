@@ -1,7 +1,7 @@
 import {normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
 import {parsePath,roundedRectPath} from './vector.mjs';
-import {textOutline} from './text-outline.mjs';
+import {textOutline,textGlyphs,glyphJob} from './text-outline.mjs';
 
 export const JOB_DEFAULTS=Object.freeze({feed:600,power:200,spacing:.25,passes:1});
 const MAX_POINTS=240000,MAX_PIXELS=2_000_000;
@@ -247,7 +247,7 @@ async function scan(node,m,spacing,power,bounds,append,budget){
   }else{
     const outline=new Path2D();
     const {w,h,type}=node;
-    if(type==='text')outline.addPath(new Path2D(textOutline(node)));
+    if(type==='text')outline.addPath(new Path2D(node.renderTextOutline??textOutline(node)));
     else if(type==='rect'||type==='rectangle')outline.addPath(new Path2D(roundedRectPath(-w/2,-h/2,w,h,node.rx??2,node.cornerSmoothing??0)));
     else if(type==='ellipse'||type==='circle')outline.ellipse(0,0,w/2,h/2,0,0,TAU);
     else if(type==='line'){outline.moveTo(-w/2,h/2);outline.lineTo(w/2,-h/2);}
@@ -326,7 +326,7 @@ export async function planJob(source,option={}){
     paths.push({points,power:s,mode,feed,passes});
   }
   async function visit(node,parent=identity,opacity=1){
-    if(node.hidden||node.mode==='ignore'||node.mode==='guide'||node.opacity===0)return;
+    if(node.hidden||node.mode==='guide'||node.opacity===0||node.mode==='ignore'&&!(node.type==='text'&&Object.keys(node.textOperations??{}).length))return;
     const m=multiply(parent,nodeMatrix(node));
     if(node.type==='group'){
       for(const child of node.children)await visit(child,m,opacity*(node.opacity??1));
@@ -335,6 +335,20 @@ export async function planJob(source,option={}){
     if(node.mode==='none')return;
     try{
       const mode=node.mode??'cut';
+      if(node.type==='text'&&node.textOperations){
+        const glyphs=textGlyphs(node);if(!glyphs)throw Error('Text outlines unavailable.');
+        const steps=glyphs.flatMap(g=>glyphJob(node,g)).filter(x=>!['ignore','guide','none'].includes(x.mode));
+        const fills=steps.filter(x=>x.mode==='engrave');
+        if(fills.length){
+          const {spacing,power}=forMode('engrave');
+          await scan({...node,renderTextOutline:fills.map(x=>x.d).join(' '),opacity:opacity*(node.opacity??1)},m,spacing,power,check,append,budget);
+        }
+        for(const step of steps.filter(x=>x.mode!=='engrave'))for(const line of flattenSVGPath(step.d,m).map(points=>points.map(q=>apply(m,q)))){
+          for(const q of line)check({minX:q.x,minY:q.y,maxX:q.x,maxY:q.y});
+          append(line,forMode(step.mode).power,step.mode);
+        }
+        return;
+      }
       const {spacing,power}=forMode(mode);
       if(mode==='engrave'){
         await scan({...node,opacity:opacity*(node.opacity??1)},m,spacing,power,check,append,budget);
@@ -353,9 +367,8 @@ export async function planJob(source,option={}){
   }
   for(const node of doc.items)await visit(node);
   if(!paths.length)throw Error('No job paths. Add visible artwork and select a machining mode.');
-  if(paths.some(path=>path.mode==='engrave'))warnings.push('Raster engraving uses 16 grayscale levels, the first image frame, and the specified line spacing.');
   const stages=o.operations?[
-    paths.filter(x=>x.mode==='engrave'), paths.filter(x=>x.mode==='score'), paths.filter(x=>x.mode==='cut')
+    paths.filter(x=>x.mode==='engrave'), paths.filter(x=>x.mode==='mark'), paths.filter(x=>x.mode==='score'), paths.filter(x=>x.mode==='cut')
   ]:[paths.filter(x=>x.mode!=='cut'),paths.filter(x=>x.mode==='cut')];
   const ordered=stages.flat();
   let length=0,rapid=0,seconds=0,operationCount=0,previous=p(0,0),lines=['M5','G21','G90','G94'];

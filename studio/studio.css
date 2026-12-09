@@ -184,3 +184,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .not-a-hit,.not-a-hit *{pointer-events:none!important}
 #job-preview.bench-hand,#job-preview.bench-space,#job-preview.bench-hand [data-pick],#job-preview.bench-space [data-pick]{cursor:grab}
 #job-preview.bench-dragging,#job-preview.bench-dragging [data-pick]{cursor:grabbing}
+.bench-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.bench-categories [data-category=mark]{--category:#6d48bf}
+.bench-categories button{text-align:left;padding-inline:9px}
+.bench-select-mode button{white-space:normal;line-height:1.15;min-height:32px}

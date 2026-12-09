@@ -88,7 +88,7 @@ export function serializePath(commands) {
 }
 
 // Break a path into open strokes while retaining all Bezier and arc controls.
-export function individualSegments(commands) {
+export function individualSegments(commands,limit=96) {
   let prev=null,start=null;
   const strokes=[];
   for(const command of commands){
@@ -99,7 +99,7 @@ export function individualSegments(commands) {
     if(type!=='Z'||end.some((v,i)=>v!==prev[i]))
       strokes.push([{type:'M',values:prev},type==='Z'?{type:'L',values:end}:command]);
     prev=end;
-    if(strokes.length>96)throw Error('Separate no more than 96 strokes at once.');
+    if(strokes.length>limit)throw Error('Separate no more than 96 strokes at once.');
   }
   return strokes;
 }

@@ -8,7 +8,7 @@ const MAX_PROJECT_ART=48*1024*1024;
 const MIN_SIZE=.000001;
 const MAX_SIZE=1e7;
 const TYPES=new Set(['rect','rectangle','ellipse','circle','line','polygon','polyline','path','shape','text','svg','image','group']);
-const MODES=new Set(['cut','score','engrave','ignore','guide','none']);
+const MODES=new Set(['cut','score','engrave','mark','ignore','guide','none']);
 // Documents are JSON-shaped. Copy object/array structure while reusing
 // immutable string payloads, especially large imported image data URLs.
 const clone=value=>Array.isArray(value)?value.map(clone):value&&typeof value==='object'
@@ -117,6 +117,15 @@ export function normalizeProject(value){
         throw new TypeError('Invalid embedded artwork');
     }
     if(type==='text'||raw.text!==undefined)node.text=string(raw.text,'Text','text',10000);
+    if(type==='text'&&raw.textOperations!==undefined){
+      const mods=Object.entries(object(raw.textOperations,'Text operations'));
+      if(mods.length>12000)throw new TypeError('Too many text operations');
+      node.textOperations={};
+      for(const [key,mode] of mods){
+        if(!/^\d{1,3}\.\d{1,3}(?:\.\d{1,4})?$/.test(key)||!['engrave','mark','cut','score','ignore'].includes(mode))throw new TypeError('Invalid text operation');
+        node.textOperations[key]=mode;
+      }
+    }
     if(type==='text'||raw.font!==undefined)node.font=string(raw.font,'sans-serif','font',200);
     for(const key of ['fontSize','strokeWidth','rx','ry','opacity']){
       if(raw[key]!==undefined)node[key]=number(raw[key],undefined,key,0,key==='opacity'?1:MAX_SIZE);
@@ -137,7 +146,7 @@ export function normalizeProject(value){
   const operations={};
   if(doc.operations!==undefined){
     const saved=object(doc.operations,'Operation profiles');
-    for(const mode of ['engrave','score','cut'])if(saved[mode]!==undefined){
+    for(const mode of ['engrave','mark','score','cut'])if(saved[mode]!==undefined){
       const profile=object(saved[mode],'Operation profile'), result={};
       for(const [key,min,max] of [['feed',1,10000],['power',1,10000],['spacing',.05,5],['passes',1,8]]){
         if(profile[key]===undefined)continue;
