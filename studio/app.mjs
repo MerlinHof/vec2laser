@@ -26,6 +26,7 @@ function attrs(el,values){for(const [k,v] of Object.entries(values))set(el,k,v);
 function svg(name,values={},content){const el=document.createElementNS(svgNS,name);attrs(el,values);if(content!==undefined)el.textContent=content;return el;}
 function html(name,content){const el=document.createElement(name);if(content!==undefined)el.textContent=content;return el;}
 const iconPaths={
+  grip:'M9 5h.01 M15 5h.01 M9 12h.01 M15 12h.01 M9 19h.01 M15 19h.01',
   eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   eyeOff:'M3 3l18 18 M10 6.2c.6-.1 1.3-.2 2-.2 6.5 0 10 6 10 6a17 17 0 0 1-3.5 3.8 M15 17.6c-1 .3-2 .4-3 .4C5.5 18 2 12 2 12a17 17 0 0 1 4.1-4.1',
   lock:'M6 10h12v10H6z M8 10V7a4 4 0 0 1 8 0v3 M12 14v2',
@@ -149,7 +150,6 @@ function draw(){
   $('grid-cover').hidden=view.clean||!$('show-grid').checked;
   $('canvas-hint').hidden=store.doc.items.length>0||view.clean||stage.classList.contains('pen-active');
   $('preview-badge').hidden=!view.clean;
-  $('zoom').textContent=Math.round(view.zoom*100)+'%';
   $('board-size').textContent=`${w} × ${h} mm`;
   // Reuse rendered nodes during pan, zoom and selection changes.
   if(renderedDoc!==store.doc||gesture?.kind==='scale'){
@@ -428,10 +428,11 @@ async function projectFrom(raw){
     }
   }
   await visit(doc.items);
+  delete doc.operations; // Legacy project settings cannot override this installation.
   return doc;
 }
 function replaceProject(doc){
-  canvasVectors.cancel();store.replace(doc);confirmedPower.clear();benchPicked.clear();showFrame=false;benchZoom=1;benchPan={x:0,y:0};selection.clear();view.clean=false;zoomFit();refresh();persist();
+  canvasVectors.cancel();store.replace(doc);benchPicked.clear();showFrame=false;benchZoom=1;benchPan={x:0,y:0};selection.clear();view.clean=false;zoomFit();refresh();persist();
 }
 function askReplace(title){
   if(!store.doc.items.length)return Promise.resolve(true);
@@ -505,8 +506,8 @@ const actions={
   workbench:()=>changeWorkspace(true),design:()=>changeWorkspace(false),
   new:async()=>{if(await askReplace('Start a new project?')){replaceProject(blank());status('New project');}},
   preview:()=>{canvasVectors.cancel();view.clean=!view.clean;refresh();},
-  undo:()=>{if(store.undo()){confirmedPower.clear();refresh();persist();status('Undid last change');}},
-  redo:()=>{if(store.redo()){confirmedPower.clear();refresh();persist();status('Redid change');}},
+  undo:()=>{if(store.undo()){refresh();persist();status('Undid last change');}},
+  redo:()=>{if(store.redo()){refresh();persist();status('Redid change');}},
   raise:()=>applySelection((d,ids)=>moveLayer(d,ids,'up'),'Raised selection'),
   lower:()=>applySelection((d,ids)=>moveLayer(d,ids,'down'),'Lowered selection'),
   group:()=>applySelection(group,'Grouped selection'),ungroup:()=>applySelection(ungroup,'Ungrouped selection'),
@@ -525,6 +526,22 @@ document.addEventListener('click',e=>{
     actions[button.dataset.action]?.();
   }else if(button.dataset.add)insert(button.dataset.add);
   else if(button.dataset.align)applySelection((d,ids)=>align(d,ids,button.dataset.align),'Aligned selection');
+});
+const popupMenus=['export-menu','bench-export'].map($);
+function dismissPopupMenus(keep=null){
+  for(const menu of popupMenus)if(menu!==keep)menu.open=false;
+}
+document.addEventListener('pointerdown',e=>{
+  dismissPopupMenus(popupMenus.find(menu=>menu.contains(e.target)));
+},true);
+document.addEventListener('focusin',e=>{
+  dismissPopupMenus(popupMenus.find(menu=>menu.contains(e.target)));
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const menu=popupMenus.find(one=>one.open);
+  if(!menu)return;
+  dismissPopupMenus();menu.querySelector('summary').focus();e.preventDefault();
 });
 document.addEventListener('keydown',e=>{
   if(busy||machineBusy(machine.state)||$('operation-dialog').open||$('replace').open||e.defaultPrevented)return;
@@ -619,15 +636,26 @@ if(DEMO){
 }
 const jobFields={feed:'job-feed',power:'job-power',spacing:'job-spacing',passes:'job-passes'};
 const confirmedPower=new Set();
-const profileFor=mode=>({feed:600,power:200,spacing:.35,passes:1,...store.doc.operations?.[mode]});
+const PROFILE_KEY='vec2laser.operation-profiles.v1';
+const profileRanges={feed:[1,10000],power:[1,100],spacing:[.05,5],passes:[1,8]};
+const validProfileField=(key,value)=>Number.isFinite(value)&&value>=profileRanges[key][0]&&value<=profileRanges[key][1]&&
+  (key!=='passes'||Number.isInteger(value));
+let appProfiles={};
+try{
+  const saved=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}');
+  for(const mode of ['engrave','mark','score','cut']){
+    const fields=Object.entries(saved?.[mode]??{}).filter(([key,value])=>Object.hasOwn(profileRanges,key)&&validProfileField(key,value));
+    if(fields.length)appProfiles[mode]=Object.fromEntries(fields);
+  }
+}catch{}
+const profileFor=mode=>({feed:600,power:20,spacing:.35,passes:1,...appProfiles[mode]});
 let editingOperation='engrave';
 const jobSettings=Object.values(jobFields);
 function showOperation(mode){
   editingOperation=mode;
   $('job-spacing-row').hidden=mode!=='engrave';$('job-spacing').disabled=mode!=='engrave';
   const profile=profileFor(mode);
-  for(const [key,id] of Object.entries(jobFields))$(id).value=key==='power'&&machine.state.transport==='serial'&&!confirmedPower.has(mode)?'':profile[key];
-  $('job-power').max=Math.min(machine.state.settings?.maxPower??10000,10000);
+  for(const [key,id] of Object.entries(jobFields))$(id).value=profile[key];
 }
 function activeOperations(){
   const modes=new Set();
@@ -640,13 +668,13 @@ function activeOperations(){
   };
   store.doc.items.forEach(visit);return [...modes];
 }
-function missingLaserSetting(maxS){
+function missingLaserSetting(){
   for(const mode of activeOperations()){
     const settings=profileFor(mode);
     if(!confirmedPower.has(mode))return {mode,id:jobFields.power};
-    for(const [key,[min,max]] of Object.entries({feed:[1,10000],power:[1,Math.min(maxS,10000)],passes:[1,8],spacing:[.05,5]})){
+    for(const key of Object.keys(profileRanges)){
       if(key==='spacing'&&mode!=='engrave')continue;
-      if(!Number.isFinite(settings[key])||settings[key]<min||settings[key]>max||(key==='passes'&&!Number.isInteger(settings[key])))
+      if(!validProfileField(key,settings[key]))
         return {mode,id:jobFields[key]};
     }
   }
@@ -657,11 +685,12 @@ function clearJob(){
   viewPlan=null;$('job-overlay').replaceChildren();artwork.removeAttribute('opacity');
 }
 function readPlanSettings(){
+  const maxS=machine.state.settings?.maxPower??1000;
   const operations=Object.fromEntries(activeOperations().map(mode=>{
     const settings=profileFor(mode);
-    return [mode,settings];
+    return [mode,{...settings,power:Math.max(1,Math.round(settings.power*maxS/100))}];
   }));
-  return {operations,origin:'bottom-left',maxS:machine.state.settings?.maxPower??1000,maxFeed:Math.max(1,...Object.values(operations).map(o=>o.feed))};
+  return {operations,origin:'bottom-left',maxS,maxFeed:Math.max(1,...Object.values(operations).map(o=>o.feed))};
 }
 function paintPaths(target,plan,doc){
   const groups=new Map();
@@ -682,7 +711,7 @@ function runBlock(){
   if(s.transport!=='serial')return 'Connect your machine.';
   if(!['ready','complete'].includes(s.status))return 'Wait for the connected machine to be ready.';
   if(!viewPlan||viewPlan.doc!==store.doc||previewArtwork)return 'Preview the current job before starting.';
-  if(missingLaserSetting(s.settings?.maxPower??1000))return 'Verify output in Operation settings before starting.';
+  if(missingLaserSetting())return 'Verify output in Operation settings before starting.';
   if(!$('job-arm').checked)return 'Confirm the physical setup before starting.';
   return '';
 }
@@ -704,7 +733,7 @@ function updateNextAction(running){
 }
 $('bench-next-action').addEventListener('click',async()=>{
   if($('bench-next-action').disabled)return;
-  const block=runBlock();if(block){if(block.startsWith('Verify output')){const missing=missingLaserSetting(machine.state.settings?.maxPower??1000);if(missing)openOperation(missing.mode,missing.id);}status(block);return;}
+  const block=runBlock();if(block){if(block.startsWith('Verify output')){const missing=missingLaserSetting();if(missing)openOperation(missing.mode,missing.id);}status(block);return;}
   try{await runPrepared();}catch(e){status(messageFor(e));}
   finally{updateJob();}
 });
@@ -803,10 +832,10 @@ function updateMachine(s){
   if(stateChanged||machineBusy(s))$('job-arm').checked=false;
   updateJob();
 }
-const layerModes=[['cut','Cut'],['mark','Engrave outline'],['engrave','Engrave fill'],['score','Score'],['ignore','Skip']];
+const layerModes=[['cut','Cut'],['mark','Engrave outline'],['engrave','Engrave fill'],['score','Surface line'],['ignore','Skip']];
 for(const [mode,label] of layerModes){
   const row=html('div');row.className='operation-row';
-  const action=html('button',label);action.type='button';action.dataset.category=mode;row.append(action);
+  const action=html('button',label);action.type='button';action.dataset.category=mode;if(mode==='score')action.title='Mark a line without cutting through. Uses its own power and speed.';row.append(action);
   if(mode!=='ignore'){
     const edit=iconButton('edit','Edit '+label.toLowerCase()+' settings');
     edit.dataset.editOperation=mode;row.append(edit);
@@ -829,11 +858,14 @@ $('operation-form').onsubmit=e=>{
     if(!field.checkValidity()||!Number.isFinite(field.valueAsNumber))return;
     profile[key]=field.valueAsNumber;
   }
+  const next={...appProfiles,[mode]:profile};
+  try{localStorage.setItem(PROFILE_KEY,JSON.stringify(next));}
+  catch{status('Could not save app settings. Browser storage is unavailable.');return;}
+  appProfiles=next;
   confirmedPower.add(mode);
   $('operation-dialog').close();
   invalidateJob();
-  commit(doc=>{(doc.operations??={})[mode]=profile;},'Updated operation settings');
-  updateJob();
+  status('Operation settings saved for this app.');
 };
 const categoryColor={mark:'#6d48bf',cut:'#d04454',engrave:'#236dc2',score:'#168565',ignore:'#777e85'};
 const modeOf=n=>['guide','none','ignore'].includes(n?.mode)?'ignore':(n?.mode??'score');
@@ -875,7 +907,7 @@ function benchEntries(items=store.doc.items,root=null,locked=false,disabledParen
 }
 function selectedBench(){return benchEntries().filter(row=>benchPicked.has(row.n.id));}
 function selectedLeaves(){
-  return benchEntries().filter(x=>(benchPicked.has(x.n.id)||benchPicked.has(x.root)||x.parents.some(id=>benchPicked.has(id)))&&!x.n.children&&!x.locked&&!['ignore','guide'].includes(x.disabledParent));
+  return benchEntries().filter(x=>(benchPicked.has(x.n.id)||benchPicked.has(x.root)||x.parents.some(id=>benchPicked.has(id))||benchPicked.has(x.owner))&&!x.n.children&&!x.locked&&!['ignore','guide'].includes(x.disabledParent));
 }
 
 function pickBench(id,add=false){
@@ -935,45 +967,84 @@ function switchBenchMode(mode){
 $('bench-groups').onclick=()=>switchBenchMode('objects');
 $('bench-elements').onclick=()=>switchBenchMode('paths');
 function refreshBenchLayers(){
-  const rows=benchEntries(), visible=new Set(rows.map(({n})=>n.id));
+  const rows=benchEntries(), visible=new Set(rows.flatMap(({n,owner})=>owner?[n.id,owner]:[n.id]));
   for(const id of benchPicked)if(!visible.has(id))benchPicked.delete(id);
   $('bench-layers').hidden=!rows.length;
   $('bench-selected').textContent=benchPicked.size?benchPicked.size+' selected':'No selection';
   const [picked]=selectedBench(),one=benchPicked.size===1?picked:null;
   $('bench-split').hidden=!(one&&!picked.locked&&picked.n.type==='svg');
   $('bench-segments').hidden=$('bench-split').hidden||benchMode!=='paths';
-  const list=$('bench-layers'), active=document.activeElement, focused=list.contains(active)?active.dataset.layerFocus:null;
-  const nodes=benchMode==='objects'?rows.filter(({n,root})=>n.id===root):rows;
-  function siblings(doc,id){
-    function find(items){
-      const index=items.findIndex(n=>n.id===id);
-      if(index!==-1)return {items,index};
-      for(const node of items)if(node.children){const found=find(node.children);if(found)return found;}
+  const list=$('bench-layers'),focused=list.contains(document.activeElement)?document.activeElement.dataset.layerFocus:null;
+  const buckets={engraving:[],cut:[],skip:[]};
+  function locate(items,disabled=false){
+    for(const n of items){
+      if(n.hidden||n.opacity===0)continue;
+      if(n.children){locate(n.children,disabled||modeOf(n)==='ignore');continue;}
+      const modes=new Set(n.type==='text'&&n.textOperations?
+        (textGlyphs(n)??[]).flatMap(g=>glyphJob(n,g).map(step=>step.mode)):[n.mode]);
+      const cut=!disabled&&modes.has('cut');
+      const engrave=!disabled&&[...modes].some(mode=>['engrave','mark','score'].includes(mode));
+      if(engrave)buckets.engraving.push(n);
+      if(cut)buckets.cut.push(n);
+      if(!cut&&!engrave)buckets.skip.push(n);
     }
-    return find(doc.items);
   }
-  list.replaceChildren(...nodes.map(({n,parents,owner})=>{
-    const row=html('li'),b=html('button',n.name),dot=html('span',n.children?'Group':(layerModes.find(([mode])=>mode===modeOf(n))?.[1]??''));
-    b.type='button';b.dataset.layerPick=n.id;b.dataset.layerFocus=n.id;b.title=n.name;b.setAttribute('aria-pressed',String(benchPicked.has(n.id)));
-    row.dataset.nested=String(parents.length>0);dot.dataset.categoryDot='';row.append(b,dot);
-    const arrows=html('span');arrows.className='bench-layer-arrows';
-    const current=owner?null:siblings(store.doc,n.id);
-    for(const [delta,symbol,direction] of [[-1,'↑','earlier'],[1,'↓','later']]){
-      const move=html('button',symbol);move.type='button';move.dataset.layerFocus=n.id+':'+delta;
-      move.setAttribute('aria-label','Move '+n.name+' '+direction);move.title=move.getAttribute('aria-label');
-      move.dataset.edge=String(!current||current.index+delta<0||current.index+delta>=current.items.length);
-      move.hidden=!current;
-      move.onclick=()=>{
-        if(move.disabled)return;
-        commit(d=>{
-          const {items,index}=siblings(d,n.id), j=index+delta;
-          [items[index],items[j]]=[items[j],items[index]];
-        },'Reordered layers');
-      };
-      arrows.append(move);
+  locate(store.doc.items);
+  const elements=[];
+  for(const [band,label] of [['engraving','Engraving'],['cut','Cuts'],['skip','Skipped']]){
+    const priority=new Map((store.doc.layerOrder?.[band]??[]).map((key,i)=>[key,i]));
+    const layers=buckets[band].sort((a,b)=>(priority.get(a.id)??Infinity)-(priority.get(b.id)??Infinity)||0);
+    if(!layers.length)continue;
+    const heading=html('li',label);heading.className='bench-layer-heading';elements.push(heading);
+    const order=layers.map(n=>n.id);
+    const reorder=(from,to,after)=>{
+      if(from===to||!order.includes(from)||!order.includes(to)||busy||machineBusy(machine.state)||viewPlan&&!previewArtwork)return;
+      const next=order.filter(id=>id!==from);next.splice(next.indexOf(to)+(after?1:0),0,from);
+      if(next.every((id,i)=>id===order[i]))return;
+      commit(d=>{(d.layerOrder??={})[band]=next;},'Reordered '+label.toLowerCase());
+    };
+    for(const [index,n] of layers.entries()){
+      const row=html('li'),b=html('button',n.name);
+      row.dataset.band=band;row.dataset.layerId=n.id;
+      b.type='button';b.dataset.layerPick=n.id;b.dataset.layerFocus=band+n.id;b.title=n.name;
+      b.setAttribute('aria-pressed',String(benchPicked.has(n.id)||rows.some(r=>r.owner===n.id&&benchPicked.has(r.n.id))));
+      if(band!=='skip'&&layers.length>1){
+        const grip=iconButton('grip','Reorder '+n.name+' (Up or Down)');
+        grip.className='bench-layer-grip';grip.dataset.layerFocus=band+n.id+':grip';
+        grip.onkeydown=e=>{
+          const delta=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
+          if(delta&&order[index+delta]){e.preventDefault();reorder(n.id,order[index+delta],delta>0);}
+        };
+        grip.onpointerdown=e=>{
+          if(grip.disabled||!e.isPrimary||e.button!==0)return;
+          grip.setPointerCapture(e.pointerId);
+          let target=null,after=false;
+          grip.onpointermove=move=>{
+            target?.classList.remove('insert-before','insert-after');
+            const over=document.elementFromPoint(move.clientX,move.clientY)?.closest('li[data-layer-id]');
+            target=over?.dataset.band===band&&over!==row?over:null;
+            if(target){const rect=target.getBoundingClientRect();after=move.clientY>rect.top+rect.height/2;target.classList.add(after?'insert-after':'insert-before');}
+          };
+          const end=commitMove=>{
+            target?.classList.remove('insert-before','insert-after');
+            grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null;
+            if(commitMove&&target)reorder(n.id,target.dataset.layerId,after);
+          };
+          grip.onpointerup=()=>end(true);
+          grip.onpointercancel=grip.onlostpointercapture=()=>end(false);
+        };
+        row.append(grip);
+      }else row.append(html('span'));
+      row.append(b);elements.push(row);
+      if(benchMode!=='objects')for(const {n:g} of rows.filter(r=>r.owner===n.id&&
+        (band==='cut'?r.n.mode==='cut':band==='engraving'?['engrave','mark','score'].includes(r.n.mode):modeOf(r.n)==='ignore'))){
+        const sub=html('li'),pick=html('button',g.name);sub.className='bench-letter';
+        pick.type='button';pick.dataset.layerPick=g.id;pick.dataset.layerFocus=band+g.id;
+        pick.setAttribute('aria-pressed',String(benchPicked.has(g.id)));sub.append(pick);elements.push(sub);
+      }
     }
-    row.append(arrows);return row;
-  }));
+  }
+  list.replaceChildren(...elements);
   if(focused)Array.from(list.querySelectorAll('button')).find(b=>b.dataset.layerFocus===focused)?.focus({preventScroll:true});
 }
 $('bench-layers').addEventListener('click',e=>{
@@ -1050,14 +1121,13 @@ function benchPaint(n,root=n.id,skip=false){
 function paintBenchSelection(){
   if(!cachedBenchArtwork)return;
   for(const el of cachedBenchArtwork.querySelectorAll('[data-pick]'))
-    el.classList.toggle('bench-picked',benchPicked.has(benchMode==='objects'?el.dataset.root:el.dataset.pick));
+    el.classList.toggle('bench-picked',benchPicked.has(benchMode==='objects'?el.dataset.root:el.dataset.pick)||benchPicked.has(el.dataset.pick.split('#')[0]));
 }
 function updateBenchView(){
   const d=store.doc,r=benchStage.getBoundingClientRect();if(!r.width||!r.height)return;
   const rail=innerWidth>720?$('workbench').querySelector('.job-form').offsetWidth+32:0;
   const scale=Math.min(Math.max(100,r.width-rail-64)/d.width,Math.max(100,r.height-112)/d.height)*benchZoom;
   set(benchStage,'viewBox',[(d.width-(r.width+rail)/scale)/2+benchPan.x,(d.height-r.height/scale)/2+benchPan.y,r.width/scale,r.height/scale].join(' '));
-  $('bench-zoom').textContent=Math.round(benchZoom*100)+'%';
 }
 new ResizeObserver(updateBenchView).observe(benchStage);
 function benchPoint(e){
@@ -1126,6 +1196,23 @@ function outlinePath(rings,project=q=>q){
     const q=project(vertex);return (index?'L':'M')+n(q.x)+' '+n(q.y);
   }).join(' ')+'Z').join(' ');
 }
+function simplifyExterior(ring,tolerance){
+  const keep=new Uint8Array(ring.length);keep[0]=keep[ring.length-1]=1;
+  const stack=[[0,ring.length-1]];
+  while(stack.length){
+    const [start,end]=stack.pop(),a=ring[start],b=ring[end];
+    const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+    let far=tolerance*tolerance,chosen=0;
+    for(let i=start+1;i<end;i++){
+      const p=ring[i],t=len?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/len,0,1):0;
+      const distance=(p.x-a.x-dx*t)**2+(p.y-a.y-dy*t)**2;
+      if(distance>far){far=distance;chosen=i;}
+    }
+    if(chosen){keep[chosen]=1;stack.push([start,chosen],[chosen,end]);}
+  }
+  const simplified=ring.filter((_,i)=>keep[i]);
+  return simplified.length>=4?simplified:ring;
+}
 const exteriorCache=new WeakMap();
 function traceArtworkExterior(nodes){
   if(exteriorCache.has(nodes))return exteriorCache.get(nodes);
@@ -1145,12 +1232,25 @@ function traceArtworkExterior(nodes){
     let box;
     try{box=group.getBBox();}finally{scenery.remove();}
     if(!(box.width||box.height))return [];
-    const margin=Math.max(2,Math.max(box.width,box.height)*.015);
+    const span=Math.max(box.width,box.height);
+    const pad=Math.min(8,Math.max(1.6,span*.026));
+    const margin=pad*4;
+    // Dilate first to leave clearance and join nearby details, then soften
+    // corners before tracing only the outside of the resulting silhouette.
+    const defs=svg('defs'), filter=svg('filter',{
+      id:'rough-exterior-filter',filterUnits:'userSpaceOnUse',
+      x:box.x-margin,y:box.y-margin,width:box.width+2*margin,height:box.height+2*margin,
+      'color-interpolation-filters':'sRGB'
+    });
+    filter.append(svg('feMorphology',{in:'SourceAlpha',operator:'dilate',radius:pad*1.14}),
+      svg('feGaussianBlur',{stdDeviation:pad*.72}));
+    defs.append(filter);
     const x=box.x-margin,y=box.y-margin,w=box.width+2*margin,h=box.height+2*margin;
-    const resolution=Math.min(12,1200/Math.max(w,h));
+    const resolution=Math.min(5,720/Math.max(w,h));
     const width=Math.max(1,Math.ceil(w*resolution)),height=Math.max(1,Math.ceil(h*resolution));
     const imageRoot=svg('svg',{width,height,viewBox:`${x} ${y} ${w} ${h}`,preserveAspectRatio:'none'});
-    imageRoot.append(group);
+    group.setAttribute('filter','url(#rough-exterior-filter)');
+    imageRoot.append(defs,group);
     const xml=new XMLSerializer().serializeToString(imageRoot);
     const url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'}));
     try{
@@ -1159,7 +1259,7 @@ function traceArtworkExterior(nodes){
       const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Artwork outline is unavailable.');
       ctx.drawImage(image,0,0,width,height);
       const rings=traceSilhouette(readCanvasAlpha(ctx,width,height),width,height);
-      return rings.map(ring=>ring.map(q=>({x:x+q.x*w/width,y:y+q.y*h/height})));
+      return rings.map(ring=>simplifyExterior(ring.map(q=>({x:x+q.x*w/width,y:y+q.y*h/height})),Math.max(.16,.85/resolution)));
     }finally{URL.revokeObjectURL(url);}
   })();
   exteriorCache.set(nodes,promise);

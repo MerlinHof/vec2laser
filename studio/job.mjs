@@ -1,5 +1,5 @@
 import {loadImageAlphaContours} from './raster-outline.mjs';
-import {DEFAULT_OPERATION_ORDER,normalizeProject,multiply,nodeMatrix} from './model.mjs';
+import {normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
 import {parsePath,roundedRectPath} from './vector.mjs';
 import {textOutline,textGlyphs,glyphJob} from './text-outline.mjs';
@@ -319,7 +319,7 @@ export async function planJob(source,option={}){
     if(!Object.values(b).every(Number.isFinite)||b.minX<-.00001||b.minY<-.00001||b.maxX>doc.width+.00001||b.maxY>doc.height+.00001)
       throw Error('Artwork exceeds the work area. Move or resize it before generating a job.');
   }
-  function append(coords,s,mode,sourceKey){
+  function append(coords,s,mode,sourceKey,layerId=sourceKey){
     const inside=(n,limit)=>Math.max(0,Math.min(Math.floor(limit*1000)/1000,Number(fmt(n))));
     const points=coords.map(q=>p(inside(q.x,doc.width),inside(origin==='bottom-left'?doc.height-q.y:q.y,doc.height)))
       .filter((q,i,a)=>!i||gap(q,a[i-1])>.0001);
@@ -331,7 +331,7 @@ export async function planJob(source,option={}){
     const {feed,passes}=forMode(mode);
     count+=points.length*passes;
     if(count>MAX_POINTS)throw Error('Job output limit exceeded. Increase line spacing, reduce passes or simplify artwork.');
-    paths.push({points,power:s,mode,feed,passes,sourceKey});
+    paths.push({points,power:s,mode,feed,passes,sourceKey,layerId});
   }
   async function visit(node,parent=identity,opacity=1){
     if(node.hidden||node.mode==='guide'||node.opacity===0||node.mode==='ignore'&&!(node.type==='text'&&Object.keys(node.textOperations??{}).length))return;
@@ -349,17 +349,17 @@ export async function planJob(source,option={}){
         const fills=steps.filter(x=>x.mode==='engrave');
         if(fills.length){
           const {spacing,power}=forMode('engrave');
-          await scan({...node,renderTextOutline:fills.map(x=>x.d).join(' '),opacity:opacity*(node.opacity??1)},m,spacing,power,check,append,budget);
+          await scan({...node,renderTextOutline:fills.map(x=>x.d).join(' '),opacity:opacity*(node.opacity??1)},m,spacing,power,check,(coords,power,mode)=>append(coords,power,mode,node.id),budget);
         }
         for(const step of steps.filter(x=>x.mode!=='engrave'))for(const line of flattenSVGPath(step.d,m).map(points=>points.map(q=>apply(m,q)))){
           for(const q of line)check({minX:q.x,minY:q.y,maxX:q.x,maxY:q.y});
-          append(line,forMode(step.mode).power,step.mode,node.id+'#'+step.key);
+          append(line,forMode(step.mode).power,step.mode,node.id+'#'+step.key,node.id);
         }
         return;
       }
       const {spacing,power}=forMode(mode);
       if(mode==='engrave'){
-        await scan({...node,opacity:opacity*(node.opacity??1)},m,spacing,power,check,append,budget);
+        await scan({...node,opacity:opacity*(node.opacity??1)},m,spacing,power,check,(coords,power,mode)=>append(coords,power,mode,node.id),budget);
         return;
       }
       let curves;
@@ -375,8 +375,12 @@ export async function planJob(source,option={}){
   }
   for(const node of doc.items)await visit(node);
   if(!paths.length)throw Error('No job paths. Add visible artwork and select a machining mode.');
-  const stages=DEFAULT_OPERATION_ORDER.map(mode=>paths.filter(path=>path.mode===mode));
-  const ordered=stages.flat();
+  const stage=(band,cut)=>{
+    const priority=new Map((doc.layerOrder?.[band]??[]).map((id,i)=>[id,i]));
+    return paths.filter(path=>(path.mode==='cut')===cut).sort((a,b)=>
+      (priority.get(a.layerId)??Infinity)-(priority.get(b.layerId)??Infinity)||0);
+  };
+  const stages=[stage('engraving',false),stage('cut',true)],ordered=stages.flat();
   let length=0,rapid=0,seconds=0,operationCount=0,previous=p(0,0),lines=['M5','G21','G90','G94'];
   let armed=false;
   function emit(path){
@@ -396,17 +400,11 @@ export async function planJob(source,option={}){
       length+=segmentLength;seconds+=60*segmentLength/path.feed;previous=q;
     }
   }
-  for(const [index,stage] of stages.entries()){
-    if(DEFAULT_OPERATION_ORDER[index]!=='cut'){
-      for(let pass=0,maxPass=stage[0]?.passes??0;pass<maxPass;pass++)
-        for(const path of stage)emit(path);
-      continue;
-    }
-    // Complete every pass of a layer before starting the next one.
+  for(const stage of stages){
     for(let i=0;i<stage.length;){
-      const first=stage[i], layer=first.sourceKey;
+      const first=stage[i];
       let j=i+1;
-      while(j<stage.length&&stage[j].sourceKey===layer)j++;
+      while(j<stage.length&&stage[j].layerId===first.layerId&&stage[j].mode===first.mode)j++;
       for(let pass=0;pass<first.passes;pass++)for(let k=i;k<j;k++)emit(stage[k]);
       i=j;
     }

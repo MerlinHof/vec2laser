@@ -8,17 +8,17 @@ Design artwork and prepare laser jobs in one desktop app for GRBL 1.1 USB contro
 
 | macOS | Windows | Linux |
 | :--- | :--- | :--- |
-| [Apple Silicon](https://github.com/MerlinHof/vec2laser/releases/download/v0.11.1/Vec2Laser-Studio-0.11.1-mac-arm64.dmg) · [Intel](https://github.com/MerlinHof/vec2laser/releases/download/v0.11.1/Vec2Laser-Studio-0.11.1-mac-x64.dmg) | [Windows x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.11.1/Vec2Laser-Studio-0.11.1-win-x64.exe) | [Debian / Ubuntu x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.11.1/Vec2Laser-Studio-0.11.1-linux-amd64.deb) |
+| [Apple Silicon](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-mac-arm64.dmg) · [Intel](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-mac-x64.dmg) | [Windows x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-win-x64.exe) | [Debian / Ubuntu x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-linux-amd64.deb) |
 
-**Desktop downloads: v0.11.1.** [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.11.1/SHA256SUMS.txt)
+**Desktop downloads: v0.12.3.** [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/SHA256SUMS.txt)
 
 The Mac and Windows packages aren't signed for public distribution. If your system blocks installation, use the browser preview or the local browser option below rather than disabling security protections.
 
 ## Design, assign, preview
 
 1. **Design Studio.** Use **Pen** to draw on the canvas. Click for corners, drag for curves, and press Enter to finish. Double-click a vector or select **Edit vector points** to move anchors and Bézier handles. Use the same corner controls for rectangles and compatible vector paths.
-2. **Workbench.** Open or save from **Project**. In **Operations**, select objects, letters or paths and assign Cut, Score, Engrave outline, Engrave fill or Skip. Use the pencil next to an operation to edit its settings.
-3. **Order and review.** Under **Operations → Layers**, use the arrows to reorder the actual layers. Engraving and scoring always run before cutting; cuts follow the layer list from top to bottom. Use **Prepare** for connection, machine settings, toolpath preview and Start job. Switch between **Canvas** and **Preview** at the top of the canvas.
+2. **Workbench.** Open or save from **Project**. In **Operations**, select objects, letters or paths and assign Cut, Score, Engrave outline, Engrave fill or Skip. Use the pencil next to an operation to edit its settings. Power is a percentage of the connected controller’s configured maximum; operation settings stay with this app install, not the project.
+3. **Order and review.** Under **Operations → Layers**, drag the grip to reorder within Engraving or Cuts. Engraving always runs first. Surface line is a vector marking pass with its own settings; choose settings appropriate to the material. Use **Prepare** for connection, machine settings, toolpath preview and Start job. Switch between **Canvas** and **Preview** at the top of the canvas.
 
 ![Vec2Laser Workbench with its floating project sidebar](docs/images/canvas-workbench.webp)
 
@@ -27,7 +27,7 @@ The Mac and Windows packages aren't signed for public distribution. If your syst
 
 - Built-in text stays editable. Assign individual letters without converting the text. Outline engraving follows the vectors; fill engraving scans the painted area. **Convert to outlines** is for editing nodes. The built-in outline fonts cover Latin characters; import outlined SVG for other scripts.
 - For simple SVG imports, **Separate selected SVG** makes elements independently assignable. **Separate path segments** creates individual strokes and leaves them skipped until you assign them.
-- In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** shows the exterior silhouette without any interior holes.
+- In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** shows a loose, rounded exterior silhouette without interior holes.
 - Images support fill engraving and outline cutting. Cut follows all alpha contours on transparent images, including holes, and the image edge on opaque images. Red lines show these contours on the canvas. Complex SVG filters, masks and clipping may need to be flattened in the source application.
 
 </details>

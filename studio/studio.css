@@ -124,7 +124,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .bench-select-mode,.bench-categories,.bench-run-buttons{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}
 .bench-select-mode button,.bench-categories button{flex:1;padding:6px;font-size:12px}
 .bench-select-mode button[aria-pressed=true]{border-color:var(--blue)}
-.bench-categories button::before{content:'';display:inline-block;width:10px;height:7px;margin-right:4px;border-bottom:3px solid var(--category)}
+.bench-categories button[data-category]::before{content:'';display:inline-block;width:10px;height:7px;margin-right:4px;border-bottom:3px solid var(--category)}
 .bench-categories [data-category=cut]{--category:#e45669}.bench-categories [data-category=engrave]{--category:#4888ed}.bench-categories [data-category=score]{--category:#1d9e7a}.bench-categories [data-category=ignore]{--category:#8b9196}.bench-categories [data-category=ignore]::before{border-bottom-style:dotted}
 #bench-layers li{display:flex;gap:6px;align-items:center;padding:2px 0}
 #bench-layers button{width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis}
@@ -222,7 +222,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .operation-row{display:flex;align-items:stretch;min-height:38px;border:1px solid var(--edge);border-radius:9px;background:var(--surface)}
 .operation-row button[data-category]{flex:1;background:none;border:0;padding:7px 10px;display:flex;align-items:center;gap:7px;text-align:left;border-radius:8px}
 .operation-row button[data-category]:is(:hover:not(:disabled),[aria-pressed=true]){background:var(--soft)}
-.operation-row button[data-edit-operation]{display:grid;place-items:center;min-width:38px;border:0;border-left:1px solid var(--edge);border-radius:0 8px 8px 0;background:none;color:var(--muted)}
+.operation-row button[data-edit-operation]{display:grid;place-items:center;box-sizing:border-box;flex:0 0 34px;width:34px;padding:0;border:0;border-left:1px solid var(--edge);border-radius:0 8px 8px 0;background:none;color:var(--muted)}
 .operation-row button[data-edit-operation]:hover:not(:disabled){background:var(--soft);color:var(--ink)}
 .bench-layer-tools{display:grid;gap:5px;font-size:12px}
 .bench-layer-tools>button{text-align:left}
@@ -265,9 +265,27 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 .bench-view-mode{display:flex;gap:2px;align-items:center;padding:2px;background:var(--bg);border-radius:8px}
 .bench-view-mode button{background:transparent;border-color:transparent;padding-inline:8px}
 .bench-view-mode button[aria-pressed=true]{background:var(--surface);border-color:var(--edge)}
-@media(max-width:440px){.bench-canvas-tools #bench-zoom{display:none}.bench-view-mode button{padding-inline:6px}}
+@media(max-width:440px){.bench-view-mode button{padding-inline:6px}}
 
 #bench-layers li[data-nested=true]{padding-left:9px}
 #bench-layers li button[data-layer-pick]{min-width:0;flex:1}
 #bench-layers .bench-layer-arrows{display:flex;gap:3px;flex-shrink:0}
 #bench-layers .bench-layer-arrows button{width:24px;padding:2px;min-height:26px}
+
+/* Use the same precisely centered disclosure indicator everywhere. */
+#editor-tools summary,#workbench summary{list-style:none;position:relative;padding-inline-end:25px;text-align:left;}
+#editor-tools summary::-webkit-details-marker,#workbench summary::-webkit-details-marker{display:none}
+#editor-tools summary::after,#workbench summary::after{
+  box-sizing:border-box;content:'';position:absolute;inset-inline-end:10px;top:50%;
+  width:6px;height:6px;border-inline-end:1.5px solid currentColor;border-block-end:1.5px solid currentColor;
+  transform:translateY(-65%) rotate(45deg);pointer-events:none;
+}
+#editor-tools details[open]>summary::after,#workbench details[open]>summary::after{transform:translateY(-25%) rotate(225deg)}
+#bench-layers .bench-layer-heading{padding:10px 0 3px;border:0;color:var(--muted);font-size:11px;font-weight:720}
+#bench-layers li[data-layer-id]{display:grid;grid-template-columns:25px minmax(0,1fr);gap:4px;position:relative}
+#bench-layers li button.bench-layer-grip{display:grid;place-items:center;width:25px;height:29px;padding:0;border:0;background:transparent;touch-action:none;cursor:grab;color:var(--muted)}
+#bench-layers li button.bench-layer-grip:active{cursor:grabbing}
+#bench-layers li button.bench-layer-grip svg{stroke-width:3}
+#bench-layers li:is(.insert-before,.insert-after)::after{content:'';position:absolute;inset:0 0 auto;height:2px;background:var(--blue);pointer-events:none}
+#bench-layers li.insert-after::after{top:auto;bottom:0}
+#bench-layers .bench-letter{padding-left:29px}

@@ -97,7 +97,7 @@
         <button id="pen-cancel" type="button" aria-label="Exit vector tool">Done</button>
       </div>
       <div id="preview-badge" class="canvas-hint" hidden>Clean preview <button data-action="preview">Exit</button></div>
-      <div class="view-tools" aria-label="Canvas controls"><button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button><button data-action="preview" aria-pressed="false">Clean view</button><button data-action="out" aria-label="Zoom out">−</button><output id="zoom">100%</output><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
+      <div class="view-tools" aria-label="Canvas controls"><button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button><button data-action="preview" aria-pressed="false">Clean view</button><button data-action="out" aria-label="Zoom out">−</button><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
     </section>
     <footer><span id="status" role="status" aria-live="polite">Ready</span><span id="board-size"></span><span id="machine-pill" class="offline">● Disconnected</span></footer>
   </main>
@@ -108,7 +108,7 @@
         <div id="workbench-empty" class="job-empty">
           <div class="canvas-empty-card"><span class="eyebrow">LASER WORKBENCH</span><h2>Start with artwork</h2><p>Drop an image or SVG onto the canvas, or draw in Design Studio.</p><div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Open sample</button></div></div>
         </div>
-        <div class="bench-canvas-tools"><div class="bench-view-mode" role="group" aria-label="Canvas display"><button id="job-show-canvas" type="button" aria-pressed="true">Canvas</button><button id="job-show-preview" type="button" aria-pressed="false">Preview</button></div><button type="button" id="bench-frame" aria-pressed="false">Outline</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output><button id="open-studio" data-action="design">Design Studio <span aria-hidden="true">↗</span></button></div>
+        <div class="bench-canvas-tools"><div class="bench-view-mode" role="group" aria-label="Canvas display"><button id="job-show-canvas" type="button" aria-pressed="true">Canvas</button><button id="job-show-preview" type="button" aria-pressed="false">Preview</button></div><button type="button" id="bench-frame" aria-pressed="false">Outline</button><button type="button" id="bench-fit">Fit</button><button id="open-studio" data-action="design">Design Studio <span aria-hidden="true">↗</span></button></div>
         <div class="bench-canvas-note"><p id="job-notice" role="status" hidden></p><p class="bench-status" id="bench-status" role="status"></p></div>
       </section>
       <aside class="job-form" aria-label="Workbench controls">
@@ -125,7 +125,7 @@
             <div class="bench-files">
               <button class="primary" data-action="import">Import artwork</button>
               <button data-action="open">Open project</button>
-              <details id="bench-export"><summary>Download <span aria-hidden="true">⌄</span></summary><div class="popup"><button data-action="save">Project file</button><button data-action="svg">SVG artwork</button><button data-action="png">PNG image</button></div></details>
+              <details id="bench-export"><summary>Download</summary><div class="popup"><button data-action="save">Project file</button><button data-action="svg">SVG artwork</button><button data-action="png">PNG image</button></div></details>
               <button data-action="new">New project</button>
             </div>
           </section>
@@ -140,7 +140,7 @@
               <button id="bench-segments" type="button" hidden>Separate path segments…</button>
               <details id="bench-layer-list">
                 <summary>Layers</summary>
-                <p class="job-help">Engraving always runs first. Cuts follow the layer order, top to bottom.</p>
+                <p class="job-help">Drag the handle to reorder within each group. Engraving always runs first.</p>
                 <ul id="bench-layers"></ul>
               </details>
             </div>
@@ -188,10 +188,11 @@
       <div class="operation-dialog-heading"><h2 id="operation-title"></h2><button type="button" id="operation-close" aria-label="Close operation settings">×</button></div>
       <div class="fields">
         <label>Speed (mm/min)<input id="job-feed" type="number" min="1" max="10000" step="1" required></label>
-        <label>Laser output (S)<input id="job-power" type="number" min="1" max="10000" step="1" required></label>
+        <label>Laser power (%)<input id="job-power" type="number" min="1" max="100" step="0.1" required></label>
         <label id="job-spacing-row">Line spacing (mm)<input id="job-spacing" type="number" min="0.05" max="5" step="0.05" required></label>
         <label>Passes<input id="job-passes" type="number" min="1" max="8" step="1" required></label>
       </div>
+      <p class="job-help">100% is the connected controller’s configured maximum. Settings stay in this app, not in the project.</p>
       <div class="dialog-actions"><button type="button" id="operation-cancel">Cancel</button><button class="primary" type="submit">Save settings</button></div>
     </form>
   </dialog>

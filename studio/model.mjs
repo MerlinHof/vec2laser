@@ -170,10 +170,13 @@ export function normalizeProject(value){
       operations[mode]=result;
     }
   }
+  const layerOrder={};
+  for(const band of ['engraving','cut'])if(Array.isArray(doc.layerOrder?.[band]))
+    layerOrder[band]=[...new Set(doc.layerOrder[band].filter(id=>typeof id==='string'&&id.length>0&&id.length<=100))].slice(0,1200);
   return {name:tags(doc.name,'Untitled project'),
     width:number(doc.width,300,'work area width',MIN_SIZE),
     height:number(doc.height,200,'work area height',MIN_SIZE),
-    items:doc.items.map(node=>normalizeNode(node,0)),...(doc.operations!==undefined?{operations}:{})};
+    items:doc.items.map(node=>normalizeNode(node,0)),...(doc.operations!==undefined?{operations}:{}),...(Object.keys(layerOrder).length?{layerOrder}:{})};
 }
 
 export function makeStore(initialDoc=blank()){

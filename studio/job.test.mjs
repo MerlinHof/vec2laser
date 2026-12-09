@@ -111,3 +111,12 @@ test('engraving precedes cutting regardless of legacy order; all passes follow a
   assert.deepEqual(chosen.paths.map(p=>p.sourceKey),['b','c','a']);
   assert.deepEqual(chosen.gcode.match(/^G0 X\S+/gm),['G0 X47','G0 X71','G0 X71','G0 X15','G0 X15']);
 });
+
+test('layer priority is local to engraving and cuts and cannot override engraving first',async()=>{
+  const doc={width:100,height:75,items:[
+    {...rect,id:'cut-a',x:20},{...rect,id:'mark-a',x:35,mode:'mark'},
+    {...rect,id:'cut-b',x:51},{...rect,id:'mark-b',x:73,mode:'score'}
+  ],layerOrder:{engraving:['cut-a','mark-b','mark-a'],cut:['mark-a','cut-b','cut-a']}};
+  const result=await planJob(doc);
+  assert.deepEqual(result.paths.map(p=>p.layerId),['mark-b','mark-a','cut-b','cut-a']);
+});
