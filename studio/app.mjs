@@ -221,7 +221,6 @@ function draw(){
   drawRulers(rect.width,rect.height,rail);
   for(const key of ['paper','grid-cover'])attrs($(key),{width:w,height:h});
   set($('grid-cover'),'display',$('show-grid').checked?'inline':'none');
-  $('canvas-hint').hidden=store.doc.items.length>0||stage.classList.contains('pen-active');
   // Reuse rendered nodes during pan, zoom and selection changes.
   if(renderedDoc!==store.doc||gesture?.kind==='scale'||gesture?.nodes?.some(n=>n.id===designScope().parents.at(-1)?.clipSource)){
     artwork.replaceChildren(...store.doc.items.map(n=>paintNode(n,true)).filter(Boolean));
