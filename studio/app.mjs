@@ -985,7 +985,6 @@ function benchPaint(n,root=n.id,skip=false){
   }
   for(const el of g.querySelectorAll('text')){el.setAttribute('fill',categoryColor[mode]);if(mode==='ignore')el.setAttribute('opacity','.45');}
   addPickMargins(g);
-  if(n.type==='image')g.append(svg('rect',{x:-n.w/2,y:-n.h/2,width:n.w,height:n.h,fill:'none',stroke:categoryColor[mode],'vector-effect':'non-scaling-stroke','stroke-width':1.55,'stroke-dasharray':mode==='ignore'?'2 3':'none'}));
   return g;
 }
 function paintBenchSelection(){
