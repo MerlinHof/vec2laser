@@ -1,7 +1,6 @@
-// Trace only exterior silhouettes on the alpha mask. Transparent holes are
-// intentionally not cut; they must be explicit paths in the design.
-export function traceSilhouette(alpha,width,height){
-  const outside=(x,y)=>x<0||y<0||x>=width||y>=height||alpha[y*width+x]<128;
+const THRESHOLD=128;
+function traceRings(alpha,width,height){
+  const outside=(x,y)=>x<0||y<0||x>=width||y>=height||alpha[y*width+x]<THRESHOLD;
   const stride=width+1, edges=new Map();
   function add(x,y,d){
     const from=y*stride+x;edges.set(from,(edges.get(from)??0)|(1<<d));
@@ -31,11 +30,67 @@ export function traceSilhouette(alpha,width,height){
       if(direction!==d)ring.push(b);
       d=direction;
     }while(true);
-    if(area>0&&ring.length>=3){
+    if(area&&ring.length>=3){
       // Drop the arbitrary starting vertex if it sits on a straight edge.
       if(first===d)ring.shift();
-      ring.push(ring[0]);rings.push(ring);
+      ring.push(ring[0]);rings.push({ring,area});
     }
   }
   return rings;
+}
+
+// Treat cutouts as full geometry: trace both windings, with holes first so
+// the enclosing shape is still supported when its inner cuts are made.
+export function traceAlphaContours(alpha,width,height){
+  return traceRings(alpha,width,height).sort((a,b)=>Math.sign(a.area)-Math.sign(b.area)).map(o=>o.ring);
+}
+
+// Flood reachable transparent pixels before outlining. An opaque island
+// inside a transparent hole is not part of the visible outside boundary.
+export function traceSilhouette(alpha,width,height){
+  if(!width||!height)return [];
+  const size=width*height,mask=new Uint8Array(size).fill(255),queue=new Int32Array(size);
+  let length=0,read=0;
+  function enqueue(i){
+    if(mask[i]===255&&alpha[i]<THRESHOLD){mask[i]=0;queue[length++]=i;}
+  }
+  for(let x=0;x<width;x++){enqueue(x);enqueue((height-1)*width+x);}
+  for(let y=1;y<height-1;y++){enqueue(y*width);enqueue((y+1)*width-1);}
+  while(read<length){
+    const i=queue[read++],x=i%width,y=(i-x)/width;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      if((dx||dy)&&x+dx>=0&&x+dx<width&&y+dy>=0&&y+dy<height)enqueue(i+dy*width+dx);
+    }
+  }
+  return traceRings(mask,width,height).filter(o=>o.area>0).map(o=>o.ring);
+}
+export function readCanvasAlpha(ctx,width,height){
+  const rgba=ctx.getImageData(0,0,width,height).data,alpha=new Uint8Array(width*height);
+  for(let i=0;i<alpha.length;i++)alpha[i]=rgba[4*i+3];
+  return alpha;
+}
+const recent=new Map(),MAX_IMAGE_DIM=768,MAX_CACHE=12;
+export function loadImageAlphaContours(src){
+  if(recent.has(src)){
+    const loaded=recent.get(src);recent.delete(src);recent.set(src,loaded);return loaded;
+  }
+  const img=new Image();
+  const promise=new Promise((resolve,reject)=>{
+    img.onload=()=>{
+      try{
+        const ratio=Math.min(1,MAX_IMAGE_DIM/Math.max(img.naturalWidth,img.naturalHeight));
+        const width=Math.max(1,Math.round(img.naturalWidth*ratio)),height=Math.max(1,Math.round(img.naturalHeight*ratio));
+        const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Image outline is unavailable.');
+        ctx.drawImage(img,0,0,width,height);
+        const alpha=readCanvasAlpha(ctx,width,height);
+        resolve({width,height,rings:traceAlphaContours(alpha,width,height)});
+      }catch(error){reject(error);}
+    };
+    img.onerror=()=>reject(Error('Artwork could not be decoded.'));
+    img.src=src;
+  });
+  recent.set(src,promise);
+  if(recent.size>MAX_CACHE)recent.delete(recent.keys().next().value);
+  return promise;
 }

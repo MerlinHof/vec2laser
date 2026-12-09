@@ -68,6 +68,31 @@ export function validateJob(input,{maxPower,maxFeed,width,height}={}){
   return lines;
 }
 
+// A distinct, non-emitting motion path. No arbitrary commands, S words or
+// laser-enable commands enter this stream, even at zero power.
+export function outlineTraceCommands(rings,{width,height,maxFeed}={}){
+  const w=limit(width,2000,'work width'),h=limit(height,2000,'work height');
+  const feed=Math.min(600,limit(maxFeed,100000,'feed ceiling'));
+  if(!Array.isArray(rings)||!rings.length)throw Error('No exterior outline to trace.');
+  const result=['M5','G21','G90','G94'];
+  let pointCount=0;
+  for(const ring of rings){
+    if(!Array.isArray(ring)||ring.length<4||((pointCount+=ring.length)>6000))throw Error('Outline is incomplete or too detailed for a motion preview.');
+    const points=[];
+    for(const {x,y} of ring){
+      if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>w||y>h)
+        throw Error('The outline is outside the work area.');
+      const xy=' X'+x.toFixed(3)+' Y'+(h-y).toFixed(3);
+      if(points.at(-1)!==xy)points.push(xy);
+    }
+    if(points.length<4||points[0]!==points.at(-1))throw Error('The exterior outline is not closed.');
+    result.push('G0'+points[0]);
+    for(const point of points.slice(1))result.push('G1'+point+' F'+feed.toFixed(3));
+  }
+  result.push('M5');
+  return result;
+}
+
 function readStatus(line){
   const match=statusLine.exec(line);
   if(!match)return null;
@@ -300,10 +325,10 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
     })();
     try{return await stopTask;}finally{stopTask=null;}
   }
-  async function run(input,options){
+  async function run(input,options,trace=false){
     if(state.status!=='ready'&&state.status!=='complete'||!link||operation||stopTask)
       throw new Error('Connect and verify an idle controller before starting a job.');
-    const session=link,lines=validateJob(input,options);
+    const session=link,lines=trace?outlineTraceCommands(input,options):validateJob(input,options);
     if(options.maxPower>state.settings.maxPower)
       throw new Error('The selected S ceiling exceeds the controller’s reported $30.');
     const token=begin('run');
@@ -314,7 +339,7 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
       const settings=await identity(session,token.signal);
       if(options.maxPower>settings.maxPower)throw new Error('The selected S ceiling exceeds the controller’s current $30.');
       ensureIdle(await query(session,token.signal));
-      publish({status:'running',settings,message:'Sending generated job…'});
+      publish({status:'running',settings,message:trace?'Tracing outline with the laser off…':'Sending generated job…'});
       for(const line of lines){
         motionStarted=true;
         await acknowledged(session,line,token.signal);
@@ -325,7 +350,7 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
       do{
         const report=await query(session,token.signal);
         if(report.state==='Idle'){
-          publish({status:'complete',message:'Job complete. Controller reports Idle.'});
+          publish({status:'complete',message:trace?'Outline trace complete. Laser stayed off.':'Job complete. Controller reports Idle.'});
           return true;
         }
         if(report.state!=='Run')throw new Error('Unexpected controller status: '+report.state+'.');
@@ -345,7 +370,8 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
   const api={
     get state(){return structuredClone(state);},
     connectSerial:()=>connect('serial'),
-    run,
+    run:(input,options)=>run(input,options),
+    traceOutline:(rings,options)=>run(rings,options,true),
     async cancel(){
       if(operation?.kind!=='run')return false;
       return halt();

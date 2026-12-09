@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMachine,validateJob} from './machine.mjs';
+import {createMachine,validateJob,outlineTraceCommands} from './machine.mjs';
 
 const limits={maxPower:1000,maxFeed:1000,width:100,height:100};
 const job=['M5','G21','G90','G94','G0 X0 Y0','M4 S140','G1 X12.5 Y5 F1000','M5'];
@@ -119,4 +119,18 @@ test('cancel interrupts a pending acknowledgment, and cable loss remains visibly
   await stopped;
   assert.equal(lost.machine.state.status,'error');
   assert.match(lost.machine.state.message,/unknown/);
+});
+
+const exterior=[[{x:2,y:3},{x:8,y:4},{x:5,y:9},{x:2,y:3}]];
+test('physical outline trace streams only bounded beam-off motion',async()=>{
+  const rig=fake();
+  await rig.machine.connectSerial();
+  await rig.machine.traceOutline(exterior,limits);
+  const motion=rig.writes.filter(x=>/^[GM]/.test(x)).map(x=>x.trim());
+  assert.deepEqual(motion,['M5','G21','G90','G94','G0 X2.000 Y97.000','G1 X8.000 Y96.000 F600.000','G1 X5.000 Y91.000 F600.000','G1 X2.000 Y97.000 F600.000','M5']);
+  for(const x of [NaN,-1,101]){
+    const rings=structuredClone(exterior);rings[0][1].x=x;
+    assert.throws(()=>outlineTraceCommands(rings,limits),/outside/);
+  }
+  assert.throws(()=>outlineTraceCommands([exterior[0].slice(0,3)],limits),/incomplete/);
 });

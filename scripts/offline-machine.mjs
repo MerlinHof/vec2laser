@@ -3,5 +3,5 @@
 export function createMachine(){
   const state=Object.freeze({status:'disconnected',transport:null,settings:null,controller:null,sent:0,total:0});
   const unavailable=async()=>{throw Error('USB connection is unavailable here.');};
-  return {state,connectSerial:unavailable,run:unavailable,cancel:unavailable,disconnect:unavailable};
+  return {state,connectSerial:unavailable,run:unavailable,traceOutline:unavailable,cancel:unavailable,disconnect:unavailable};
 }

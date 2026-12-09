@@ -1,4 +1,4 @@
-import {traceSilhouette} from './raster-outline.mjs';
+import {loadImageAlphaContours} from './raster-outline.mjs';
 import {DEFAULT_OPERATION_ORDER,normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
 import {parsePath,roundedRectPath} from './vector.mjs';
@@ -218,17 +218,9 @@ function box(points){
 }
 function decode(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Artwork could not be decoded.'));im.src=src;});}
 async function imageOutline(node,m,budget){
-  const img=await decode(await validateArtworkSource(node.src,'image'));
-  const ratio=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight));
-  const w=Math.max(1,Math.round(img.naturalWidth*ratio)),h=Math.max(1,Math.round(img.naturalHeight*ratio));
+  const {width:w,height:h,rings}=await loadImageAlphaContours(await validateArtworkSource(node.src,'image'));
   if(w*h>budget.remaining)throw Error('Image outline exceeds the raster limit.');
   budget.remaining-=w*h;
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Image outline is unavailable.');
-  ctx.drawImage(img,0,0,w,h);
-  const rgba=ctx.getImageData(0,0,w,h).data,alpha=new Uint8Array(w*h);
-  for(let i=0;i<alpha.length;i++)alpha[i]=rgba[4*i+3];
-  const rings=traceSilhouette(alpha,w,h);
   if(!rings.length)throw Error('Image has no visible outline.');
   return rings.map(ring=>ring.map(q=>apply(m,p((q.x/w-.5)*node.w,(q.y/h-.5)*node.h))));
 }
@@ -383,12 +375,7 @@ export async function planJob(source,option={}){
   }
   for(const node of doc.items)await visit(node);
   if(!paths.length)throw Error('No job paths. Add visible artwork and select a machining mode.');
-  const cutPriority=new Map(doc.cutOrder?.map((key,i)=>[key,i]));
-  const cutStage=paths.filter(x=>x.mode==='cut');
-  if(cutPriority.size)cutStage.sort((a,b)=>(cutPriority.get(a.sourceKey)??Infinity)-(cutPriority.get(b.sourceKey)??Infinity)||0);
-  const stages=o.operations||doc.operationOrder?(doc.operationOrder??DEFAULT_OPERATION_ORDER).map(mode=>
-    mode==='cut'?cutStage:paths.filter(path=>path.mode===mode)
-  ):[paths.filter(x=>x.mode!=='cut'),cutStage];
+  const stages=DEFAULT_OPERATION_ORDER.map(mode=>paths.filter(path=>path.mode===mode));
   const ordered=stages.flat();
   let length=0,rapid=0,seconds=0,operationCount=0,previous=p(0,0),lines=['M5','G21','G90','G94'];
   let armed=false;
@@ -409,14 +396,20 @@ export async function planJob(source,option={}){
       length+=segmentLength;seconds+=60*segmentLength/path.feed;previous=q;
     }
   }
-  if(o.operations){
-    for(const stage of stages){
-      for(let pass=0,maxPass=stage[0]?.passes??0;pass<maxPass;pass++){
+  for(const [index,stage] of stages.entries()){
+    if(DEFAULT_OPERATION_ORDER[index]!=='cut'){
+      for(let pass=0,maxPass=stage[0]?.passes??0;pass<maxPass;pass++)
         for(const path of stage)emit(path);
-      }
+      continue;
     }
-  }else{
-    for(let pass=0;pass<o.passes;pass++)for(const path of ordered)emit(path);
+    // Complete every pass of a layer before starting the next one.
+    for(let i=0;i<stage.length;){
+      const first=stage[i], layer=first.sourceKey;
+      let j=i+1;
+      while(j<stage.length&&stage[j].sourceKey===layer)j++;
+      for(let pass=0;pass<first.passes;pass++)for(let k=i;k<j;k++)emit(stage[k]);
+      i=j;
+    }
   }
   if(armed)lines.push('M5');
   if(lines.length>550_000)throw Error('Job exceeds the command limit.');

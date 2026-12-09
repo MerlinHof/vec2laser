@@ -15,7 +15,7 @@ test('Pages package has the shared editor but no machine transport',async()=>{
 });
 test('machine actions in the hosted interface never change the disconnected state',async()=>{
   const machine=createMachine();
-  for(const action of ['connectSerial','run','cancel','disconnect'])await assert.rejects(machine[action](),/USB connection is unavailable/);
+  for(const action of ['connectSerial','run','traceOutline','cancel','disconnect'])await assert.rejects(machine[action](),/USB connection is unavailable/);
   assert.equal(machine.state.transport,null);
   assert.equal(machine.state.status,'disconnected');
 });

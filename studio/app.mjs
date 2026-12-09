@@ -1,6 +1,7 @@
 import {DEMO} from './demo-config.mjs';
-import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,moveLayer,align,nodeMatrix,selectionBounds,bounds,DEFAULT_OPERATION_ORDER} from './model.mjs';
+import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,moveLayer,align,nodeMatrix,selectionBounds,bounds} from './model.mjs';
 import {roundedRectPath} from './vector.mjs';
+import {loadImageAlphaContours,readCanvasAlpha,traceSilhouette} from './raster-outline.mjs';
 import {textOutline,textGlyphs,glyphStrokes,glyphJob,naturalTextWidth} from './text-outline.mjs';
 import {inlineVectorSource,splitVectorSource,splitPathSegments,roundVectorSource} from './vector-editor.mjs';
 import {createCanvasVectors} from './design-vectors.mjs';
@@ -697,6 +698,7 @@ function updateNextAction(running){
   b.disabled=running||busy;
   b.setAttribute('aria-disabled',String(!!block||b.disabled));
   $('bench-preview').disabled=running||busy||!store.doc.items.length;
+  $('job-trace-outline').disabled=running||busy||!store.doc.items.some(n=>!n.hidden&&n.opacity!==0);
   $('bench-frame').disabled=running||busy||!store.doc.items.some(n=>!n.hidden);
   $('bench-run-row').hidden=!machine.state.transport;
 }
@@ -706,16 +708,41 @@ $('bench-next-action').addEventListener('click',async()=>{
   try{await runPrepared();}catch(e){status(messageFor(e));}
   finally{updateJob();}
 });
+$('job-trace-outline').onclick=async()=>{
+  if(busy||machineBusy(machine.state))return;
+  const state=machine.state;
+  if(state.transport!=='serial'||!['ready','complete'].includes(state.status)){
+    status('Connect your machine to trace the outline.');return;
+  }
+  const doc=store.doc;
+  if(!confirm('Trace the exterior with the laser off? Verify work zero, clear the motion area and stay by the machine.'))return;
+  let rings;
+  try{
+    busy=true;updateJob();
+    rings=await traceArtworkExterior(doc.items);
+  }catch(error){status(messageFor(error));return;}
+  finally{busy=false;updateJob();}
+  if(doc!==store.doc||!atBench())return;
+  try{
+    showFrame=true;renderJobPreview();
+    const settings=machine.state.settings;
+    const maxFeed=Math.min(settings?.maxFeedX??600,settings?.maxFeedY??600,600);
+    await machine.traceOutline(rings,{maxPower:settings?.maxPower,maxFeed,width:doc.width,height:doc.height});
+    status('Outline traced with the laser off.');
+  }catch(error){status(messageFor(error));}
+  finally{updateJob();}
+};
 $('bench-preview').addEventListener('click',generatePlan);
 function updateJob(){
   const s=machine.state, running=machineBusy(s);
   updateNextAction(running);
-  updateBenchControls(running);updateOrderControls(running);
+  updateBenchControls(running);
   $('job-show-canvas').disabled=running||busy;
   $('job-show-preview').disabled=running||busy||!store.doc.items.length;
   $('job-show-canvas').setAttribute('aria-pressed',String(!viewPlan||previewArtwork));
   $('job-show-preview').setAttribute('aria-pressed',String(!!viewPlan&&!previewArtwork));
-  for(const button of $('bench-layers').querySelectorAll('button'))button.disabled=running||busy;
+  for(const button of $('bench-layers').querySelectorAll('button'))
+    button.disabled=running||busy||button.dataset.edge==='true'||(!!viewPlan&&!previewArtwork);
   for(const field of $('bench-layers').querySelectorAll('select'))field.disabled=running||busy||field.dataset.locked==='true';
   $('open-studio').disabled=running||busy;
   for(const button of $('workbench').querySelectorAll('[data-action]:not(#open-studio)'))button.disabled=running||busy;
@@ -915,13 +942,39 @@ function refreshBenchLayers(){
   const [picked]=selectedBench(),one=benchPicked.size===1?picked:null;
   $('bench-split').hidden=!(one&&!picked.locked&&picked.n.type==='svg');
   $('bench-segments').hidden=$('bench-split').hidden||benchMode!=='paths';
-  const list=$('bench-layers'),focused=list.contains(document.activeElement)?document.activeElement.dataset.layerPick:null;
-  list.replaceChildren(...rows.filter(({n,root})=>benchMode!=='objects'?!n.children:n.id===root).map(({n})=>{
+  const list=$('bench-layers'), active=document.activeElement, focused=list.contains(active)?active.dataset.layerFocus:null;
+  const nodes=benchMode==='objects'?rows.filter(({n,root})=>n.id===root):rows;
+  function siblings(doc,id){
+    function find(items){
+      const index=items.findIndex(n=>n.id===id);
+      if(index!==-1)return {items,index};
+      for(const node of items)if(node.children){const found=find(node.children);if(found)return found;}
+    }
+    return find(doc.items);
+  }
+  list.replaceChildren(...nodes.map(({n,parents,owner})=>{
     const row=html('li'),b=html('button',n.name),dot=html('span',n.children?'Group':(layerModes.find(([mode])=>mode===modeOf(n))?.[1]??''));
-    b.type='button';b.dataset.layerPick=n.id;b.title=n.name;b.setAttribute('aria-pressed',String(benchPicked.has(n.id)));
-    dot.dataset.categoryDot='';row.append(b,dot);return row;
+    b.type='button';b.dataset.layerPick=n.id;b.dataset.layerFocus=n.id;b.title=n.name;b.setAttribute('aria-pressed',String(benchPicked.has(n.id)));
+    row.dataset.nested=String(parents.length>0);dot.dataset.categoryDot='';row.append(b,dot);
+    const arrows=html('span');arrows.className='bench-layer-arrows';
+    const current=owner?null:siblings(store.doc,n.id);
+    for(const [delta,symbol,direction] of [[-1,'↑','earlier'],[1,'↓','later']]){
+      const move=html('button',symbol);move.type='button';move.dataset.layerFocus=n.id+':'+delta;
+      move.setAttribute('aria-label','Move '+n.name+' '+direction);move.title=move.getAttribute('aria-label');
+      move.dataset.edge=String(!current||current.index+delta<0||current.index+delta>=current.items.length);
+      move.hidden=!current;
+      move.onclick=()=>{
+        if(move.disabled)return;
+        commit(d=>{
+          const {items,index}=siblings(d,n.id), j=index+delta;
+          [items[index],items[j]]=[items[j],items[index]];
+        },'Reordered layers');
+      };
+      arrows.append(move);
+    }
+    row.append(arrows);return row;
   }));
-  if(focused)Array.from(list.querySelectorAll('button')).find(b=>b.dataset.layerPick===focused)?.focus({preventScroll:true});
+  if(focused)Array.from(list.querySelectorAll('button')).find(b=>b.dataset.layerFocus===focused)?.focus({preventScroll:true});
 }
 $('bench-layers').addEventListener('click',e=>{
   if(busy||machineBusy(machine.state)||viewPlan&&!previewArtwork)return;
@@ -985,6 +1038,13 @@ function benchPaint(n,root=n.id,skip=false){
   }
   for(const el of g.querySelectorAll('text')){el.setAttribute('fill',categoryColor[mode]);if(mode==='ignore')el.setAttribute('opacity','.45');}
   addPickMargins(g);
+  if(n.type==='image'&&['cut','mark','score'].includes(mode)){
+    loadImageAlphaContours(n.src).then(({width,height,rings})=>{
+      const d=outlinePath(rings,q=>({x:(q.x/width-.5)*n.w,y:(q.y/height-.5)*n.h}));
+      if(d)g.append(svg('path',{d,'data-image-contours':mode,fill:'none',stroke:categoryColor[mode],
+        'stroke-width':1.55,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round','pointer-events':'none'}));
+    }).catch(()=>{/* Original image still renders; preparation reports a decode error. */});
+  }
   return g;
 }
 function paintBenchSelection(){
@@ -1051,7 +1111,6 @@ for(const [id,k] of [['bench-width','width'],['bench-height','height']])
   $(id).onchange=()=>{const f=$(id);if(!f.checkValidity()||!Number.isFinite(f.valueAsNumber)){f.value=store.doc[k];return;}
     commit(d=>{d[k]=f.valueAsNumber;},'Updated project work area');};
 function refreshBench(){
-  renderJobOrder(machineBusy(machine.state));
   const {name,width,height,items}=store.doc;
   $('bench-project-name').textContent=name;
   $('bench-project-meta').textContent=width+' × '+height+' mm · '+items.length+(items.length===1?' object':' objects');
@@ -1061,74 +1120,60 @@ function refreshBench(){
   refreshBenchLayers();
   renderJobPreview();
 }
-// A display-only silhouette. Dilate the artwork's alpha, soften corners,
- // then subtract an inner mask to draw just the contour. No job data changes.
-function softArtworkOutline(box,pad){
-  const area={x:box.x-pad*4,y:box.y-pad*4,width:box.width+pad*8,height:box.height+pad*8};
-  const filter=svg('filter',{id:'soft-art-outline',...area,filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
-  filter.append(svg('feMorphology',{in:'SourceAlpha',operator:'dilate',radius:pad*1.14,result:'expanded'}));
-  filter.append(svg('feGaussianBlur',{in:'expanded',stdDeviation:pad*.72,result:'rounded'}));
-  const mask=svg('feComponentTransfer',{in:'rounded',result:'shell'});
-  mask.append(svg('feFuncA',{type:'linear',slope:24,intercept:-10}));
-  filter.append(mask);
-  filter.append(svg('feMorphology',{in:'shell',operator:'erode',radius:pad*.23,result:'inner'}));
-  filter.append(svg('feComposite',{in:'shell',in2:'inner',operator:'out',result:'edge'}));
-  filter.append(svg('feFlood',{'flood-color':'#138266',result:'green'}));
-  filter.append(svg('feComposite',{in:'green',in2:'edge',operator:'in'}));
-  const defs=svg('defs');defs.append(filter);
-  const frame=svg('g',{id:'visible-outline','pointer-events':'none','aria-hidden':'true'});
-  frame.append(defs,svg('use',{href:'#bench-visible-art',filter:'url(#soft-art-outline)'}));return frame;
+function outlinePath(rings,project=q=>q){
+  const n=v=>Number(v.toFixed(3));
+  return rings.map(ring=>ring.slice(0,-1).map((vertex,index)=>{
+    const q=project(vertex);return (index?'L':'M')+n(q.x)+' '+n(q.y);
+  }).join(' ')+'Z').join(' ');
 }
-function cutEntries(items=store.doc.items){
-  const entries=[];
-  for(const n of items){
-    if(n.hidden||n.opacity===0||n.mode==='guide'||n.mode==='ignore'&&!n.textOperations)continue;
-    if(n.children)entries.push(...cutEntries(n.children));
-    else if(n.type==='text'&&n.textOperations){
-      for(const g of textGlyphs(n)??[])for(const step of glyphJob(n,g))
-        if(step.mode==='cut')entries.push({id:n.id+'#'+step.key,name:n.name+' · '+g.char});
-    }else if(n.mode==='cut')entries.push({id:n.id,name:n.name});
-  }
-  return entries;
-}
-function renderJobOrder(running){
-  const doc=store.doc;
-  const cutList=cutEntries(), byId=new Map(cutList.map(x=>[x.id,x]));
-  const saved=(doc.cutOrder??[]).filter(key=>byId.has(key));
-  const order=saved.concat(cutList.filter(x=>!saved.includes(x.id)).map(x=>x.id));
-  const specs=[
-    ['stage-order','operationOrder',doc.operationOrder??DEFAULT_OPERATION_ORDER,k=>layerModes.find(([mode])=>mode===k)?.[1]],
-    ['cut-order','cutOrder',order,k=>byId.get(k)?.name]
-  ];
-  for(const [id,key,values,label] of specs){
-    const list=$(id), active=document.activeElement, focus=list.contains(active)?active.dataset.orderFocus:null;
-    list.replaceChildren(...values.map((value,i)=>{
-      const row=html('li'), title=html('span',label(value));title.title=label(value);row.append(title);
-      for(const [delta,symbol,direction] of [[-1,'↑','earlier'],[1,'↓','later']]){
-        const b=html('button',symbol);b.type='button';b.dataset.orderFocus=value+':'+delta;
-        b.setAttribute('aria-label','Move '+label(value)+' '+direction);
-        b.disabled=running||busy||i+delta<0||i+delta>=values.length;
-        b.onclick=()=>{const next=[...values];[next[i],next[i+delta]]=[next[i+delta],next[i]];
-          commit(d=>{d[key]=next;},'Updated job order');};
-        row.append(b);
-      }
-      return row;
+const exteriorCache=new WeakMap();
+function traceArtworkExterior(nodes){
+  if(exteriorCache.has(nodes))return exteriorCache.get(nodes);
+  const promise=(async()=>{
+    // Measure against original rendered artwork, not the operation-color
+    // decoration or the preview strokes currently visible in the workbench.
+    const scenery=svg('svg',{width:1,height:1,'aria-hidden':'true','pointer-events':'none',opacity:0});
+    const group=svg('g');scenery.append(group);
+    group.append(...nodes.map(n=>paintNode(n,false,false,false)).filter(Boolean));
+    const nested=[...group.querySelectorAll('image')];
+    await Promise.all(nested.map(el=>{
+      const img=new Image();
+      img.src=el.getAttribute('href');
+      return img.decode();
     }));
-    if(focus){const buttons=[...list.querySelectorAll('button')];(buttons.find(b=>b.dataset.orderFocus===focus&&!b.disabled)??buttons.find(b=>!b.disabled))?.focus({preventScroll:true});}
-  }
-  $('cut-order-section').hidden=order.length<2;
-  updateOrderControls(running);
+    document.body.append(scenery);
+    let box;
+    try{box=group.getBBox();}finally{scenery.remove();}
+    if(!(box.width||box.height))return [];
+    const margin=Math.max(2,Math.max(box.width,box.height)*.015);
+    const x=box.x-margin,y=box.y-margin,w=box.width+2*margin,h=box.height+2*margin;
+    const resolution=Math.min(12,1200/Math.max(w,h));
+    const width=Math.max(1,Math.ceil(w*resolution)),height=Math.max(1,Math.ceil(h*resolution));
+    const imageRoot=svg('svg',{width,height,viewBox:`${x} ${y} ${w} ${h}`,preserveAspectRatio:'none'});
+    imageRoot.append(group);
+    const xml=new XMLSerializer().serializeToString(imageRoot);
+    const url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'}));
+    try{
+      const image=new Image();image.src=url;await image.decode();
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Artwork outline is unavailable.');
+      ctx.drawImage(image,0,0,width,height);
+      const rings=traceSilhouette(readCanvasAlpha(ctx,width,height),width,height);
+      return rings.map(ring=>ring.map(q=>({x:x+q.x*w/width,y:y+q.y*h/height})));
+    }finally{URL.revokeObjectURL(url);}
+  })();
+  exteriorCache.set(nodes,promise);
+  return promise;
 }
-function updateOrderControls(running){
-  for(const list of [$('stage-order'),$('cut-order')]){
-    for(const [i,row] of [...list.children].entries()){
-      row.children[1].disabled=running||busy||i===0;
-      row.children[2].disabled=running||busy||i===list.children.length-1;
-    }
-  }
-  $('order-reset').disabled=running||busy||!(store.doc.operationOrder||store.doc.cutOrder);
+function paintVisibleOutline(target,nodes){
+  const layer=svg('g',{id:'visible-outline','pointer-events':'none','aria-hidden':'true'});
+  target.append(layer);
+  traceArtworkExterior(nodes).then(rings=>{
+    if(!layer.isConnected)return;
+    const d=outlinePath(rings);
+    if(d)layer.append(svg('path',{d,fill:'none',stroke:'#138266','stroke-width':2,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round'}));
+  }).catch(()=>{if(layer.isConnected)status('Could not display the artwork outline.');});
 }
-$('order-reset').onclick=()=>commit(doc=>{delete doc.operationOrder;delete doc.cutOrder;},'Restored default job order');
 function renderJobPreview(){
   const d=store.doc, target=benchStage,showPlan=viewPlan&&!previewArtwork;
   updateBenchView();
@@ -1141,14 +1186,7 @@ function renderJobPreview(){
   target.replaceChildren(paper);
   if(showPlan){const paths=svg('g');paintPaths(paths,viewPlan,d);target.append(paths);}
   else if(d.items.length){target.append(cachedBenchArtwork);paintBenchSelection();}
-  if(showFrame){
-    const source=showPlan?target.lastElementChild:cachedBenchArtwork;
-    if(source?.parentNode===target){
-      source.id='bench-visible-art';
-      const box=source.getBBox(), pad=Math.max(2.5,Math.min(7,Math.min(d.width,d.height)*.021));
-      if(box.width||box.height)target.append(softArtworkOutline(box,pad));
-    }
-  }
+  if(showFrame)paintVisibleOutline(target,d.items);
   $('bench-frame').setAttribute('aria-pressed',String(showFrame));
   $('job-distance').textContent=viewPlan?viewPlan.distance.toFixed(0)+' mm marked':'—';
   $('job-duration').textContent=viewPlan?'≈ '+Math.ceil(viewPlan.estimatedSeconds/60)+' min':'—';

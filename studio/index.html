@@ -138,14 +138,11 @@
             <div class="bench-layer-tools">
               <button id="bench-split" type="button" hidden>Separate selected SVG</button>
               <button id="bench-segments" type="button" hidden>Separate path segments…</button>
-              <details id="bench-layer-list"><summary>Layers &amp; order</summary><ul id="bench-layers"></ul>            <div id="job-order">
-              <h3>Job order</h3>
-              <p class="job-help">Runs top to bottom. Keep cuts that free the piece last.</p>
-              <ol id="stage-order" class="order-list" aria-label="Operation order"></ol>
-              <div id="cut-order-section" hidden><h3>Cut order</h3><ol id="cut-order" class="order-list" aria-label="Cut order"></ol></div>
-              <button id="order-reset" type="button">Restore default order</button>
-            </div>
-</details>
+              <details id="bench-layer-list">
+                <summary>Layers</summary>
+                <p class="job-help">Engraving always runs first. Cuts follow the layer order, top to bottom.</p>
+                <ul id="bench-layers"></ul>
+              </details>
             </div>
           </section>
         </div>
@@ -170,6 +167,7 @@
           <section class="bench-section bench-preview-controls" aria-labelledby="job-actions-title">
             <h2 id="job-actions-title">Job</h2>
             <button id="bench-preview" type="button">Preview toolpaths</button>
+            <button id="job-trace-outline" type="button">Trace outline on machine</button>
             <div class="job-metrics"><span id="job-distance"></span><span id="job-duration"></span><span id="job-count"></span></div>
             <ul id="job-warnings"></ul>
             <div id="bench-run-row">

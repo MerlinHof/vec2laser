@@ -170,18 +170,10 @@ export function normalizeProject(value){
       operations[mode]=result;
     }
   }
-  const {operationOrder,cutOrder}=doc;
-  if(operationOrder!==undefined&&(!Array.isArray(operationOrder)||operationOrder.length!==DEFAULT_OPERATION_ORDER.length||
-    new Set(operationOrder).size!==DEFAULT_OPERATION_ORDER.length||operationOrder.some(mode=>!DEFAULT_OPERATION_ORDER.includes(mode))))
-    throw new TypeError('Invalid operation order');
-  if(cutOrder!==undefined&&(!Array.isArray(cutOrder)||cutOrder.length>12000||new Set(cutOrder).size!==cutOrder.length||
-    cutOrder.some(key=>typeof key!=='string'||!key.length||key.length>170)))
-    throw new TypeError('Invalid cut order');
   return {name:tags(doc.name,'Untitled project'),
     width:number(doc.width,300,'work area width',MIN_SIZE),
     height:number(doc.height,200,'work area height',MIN_SIZE),
-    items:doc.items.map(node=>normalizeNode(node,0)),...(doc.operations!==undefined?{operations}:{}),
-    ...(operationOrder?{operationOrder:[...operationOrder]}:{}),...(cutOrder?{cutOrder:[...cutOrder]}:{})};
+    items:doc.items.map(node=>normalizeNode(node,0)),...(doc.operations!==undefined?{operations}:{})};
 }
 
 export function makeStore(initialDoc=blank()){

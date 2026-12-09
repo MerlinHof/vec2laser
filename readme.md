@@ -18,7 +18,7 @@ The Mac and Windows packages aren't signed for public distribution. If your syst
 
 1. **Design Studio.** Use **Pen** to draw on the canvas. Click for corners, drag for curves, and press Enter to finish. Double-click a vector or select **Edit vector points** to move anchors and Bézier handles. Use the same corner controls for rectangles and compatible vector paths.
 2. **Workbench.** Open or save from **Project**. In **Operations**, select objects, letters or paths and assign Cut, Score, Engrave outline, Engrave fill or Skip. Use the pencil next to an operation to edit its settings.
-3. **Order and review.** Under **Operations → Layers & order**, change the operation sequence and choose which cut runs first. By default engraving and scoring run before cutting. Use **Prepare** for connection, machine settings, toolpath preview and Start job. Switch between **Canvas** and **Preview** at the top of the canvas.
+3. **Order and review.** Under **Operations → Layers**, use the arrows to reorder the actual layers. Engraving and scoring always run before cutting; cuts follow the layer list from top to bottom. Use **Prepare** for connection, machine settings, toolpath preview and Start job. Switch between **Canvas** and **Preview** at the top of the canvas.
 
 ![Vec2Laser Workbench with its floating project sidebar](docs/images/canvas-workbench.webp)
 
@@ -27,14 +27,14 @@ The Mac and Windows packages aren't signed for public distribution. If your syst
 
 - Built-in text stays editable. Assign individual letters without converting the text. Outline engraving follows the vectors; fill engraving scans the painted area. **Convert to outlines** is for editing nodes. The built-in outline fonts cover Latin characters; import outlined SVG for other scripts.
 - For simple SVG imports, **Separate selected SVG** makes elements independently assignable. **Separate path segments** creates individual strokes and leaves them skipped until you assign them.
-- In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** draws a soft contour around the visible artwork.
-- Images support fill engraving and outline cutting. Cut follows the exterior silhouette on transparent images and the image edge on opaque images. Transparent holes are not cut; add them as separate paths. Complex SVG filters, masks and clipping may need to be flattened in the source application.
+- In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** shows the exterior silhouette without any interior holes.
+- Images support fill engraving and outline cutting. Cut follows all alpha contours on transparent images, including holes, and the image edge on opaque images. Red lines show these contours on the canvas. Complex SVG filters, masks and clipping may need to be flattened in the source application.
 
 </details>
 
 ## Connecting a machine
 
-The desktop app reads available controller settings over USB but doesn't change firmware. Bluetooth and Wi-Fi are not supported. The browser preview is for editing and on-screen checking; it never sends machine commands. **Outline preview** does not move or fire hardware.
+The desktop app reads available controller settings over USB but doesn't change firmware. Bluetooth and Wi-Fi are not supported. The browser preview is for editing and on-screen checking; it never sends machine commands. **Outline** on the canvas never moves the machine. To check placement on the material, use **Prepare → Trace outline on machine**. It follows the same exterior contours with the laser off; there is no low-power beam preview.
 
 No physical laser was tested for this release. Follow your machine manufacturer's setup instructions, verify the work origin and clearance, and stay at the machine. Software cancellation is not a substitute for the physical emergency stop.
 
