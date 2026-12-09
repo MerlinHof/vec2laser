@@ -289,3 +289,8 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 #bench-layers li:is(.insert-before,.insert-after)::after{content:'';position:absolute;inset:0 0 auto;height:2px;background:var(--blue);pointer-events:none}
 #bench-layers li.insert-after::after{top:auto;bottom:0}
 #bench-layers .bench-letter{padding-left:29px}
+#stage.is-panning,#stage.is-panning *{cursor:grabbing!important}
+#bench-layers li[data-layer-id]{grid-template-columns:25px 20px minmax(0,1fr)}
+.bench-layer-number{text-align:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bench-categories .operation-row button[data-category]::before{width:9px;height:9px;flex:0 0 9px;margin:0 2px 0 0;border:0;border-radius:50%;background:var(--category);align-self:center}
+.bench-categories .operation-row button[data-category=ignore]::before{background:none;border:1.5px solid var(--category)}

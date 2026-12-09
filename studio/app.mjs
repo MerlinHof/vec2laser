@@ -283,17 +283,22 @@ function stopGesture(accept){
         const b=bounds(n);return b.left>=m.x&&b.top>=m.y&&b.right<=m.x+m.w&&b.bottom<=m.y+m.h;
       })()).map(n=>n.id)]);
     }else if(accept)selection=new Set(current.previous);
-  }else if(current.kind!=='pan'){if(accept)store.finish();else store.cancel();persist();}
+  }else if(current.kind==='pan'){
+    stage.classList.remove('is-panning');
+    if(accept&&current.clearOnClick&&!current.dragged)selection.clear();
+  }else{if(accept)store.finish();else store.cancel();persist();}
   refresh();
 }
 stage.addEventListener('pointerdown',event=>{
   if(busy||machineBusy(machine.state)||gesture||![0,1].includes(event.button))return;
   if(viewPlan){clearJob();$('job-arm').checked=false;draw();}
   event.preventDefault();focusCanvas();
-  if(event.button===1||space||event.altKey||view.clean){
+  const startPan=()=>{
     const inverse=stage.getScreenCTM().inverse();
-    startGesture(event,'pan',{dx:view.dx,dy:view.dy,pixel:Math.hypot(inverse.a,inverse.b)});return;
-  }
+    startGesture(event,'pan',{dx:view.dx,dy:view.dy,pixel:Math.hypot(inverse.a,inverse.b)});
+    stage.classList.add('is-panning');
+  };
+  if(event.button===1||space||event.altKey||view.clean){startPan();return;}
   if(canvasVectors.down(event))return;
   const handle=event.target.dataset.handle;
   if(handle){
@@ -302,7 +307,11 @@ stage.addEventListener('pointerdown',event=>{
     return;
   }
   const id=event.target.closest('[data-id]')?.dataset.id;
-  if(!id){startGesture(event,'marquee',{previous:event.shiftKey||event.ctrlKey||event.metaKey?[...selection]:[]});return;}
+  if(!id){
+    if(event.shiftKey||event.ctrlKey||event.metaKey)startGesture(event,'marquee',{previous:[...selection]});
+    else{startPan();gesture.clearOnClick=true;}
+    return;
+  }
   if(event.shiftKey||event.ctrlKey||event.metaKey){pick(id,true);return;}
   if(!selection.has(id))pick(id,false);
   startGesture(event,'move');
@@ -311,7 +320,9 @@ stage.addEventListener('pointermove',event=>{
   if(!gesture){canvasVectors.move(event);return;}
   if(gesture.id!==event.pointerId)return;
   const g=gesture;
-  if(g.kind==='pan'){view.dx=g.dx-(event.clientX-g.clientX)*g.pixel;view.dy=g.dy-(event.clientY-g.clientY)*g.pixel;draw();return;}
+  if(g.kind==='pan'){
+    if(!g.dragged&&Math.hypot(event.clientX-g.clientX,event.clientY-g.clientY)<3)return;
+    g.dragged=true;view.dx=g.dx-(event.clientX-g.clientX)*g.pixel;view.dy=g.dy-(event.clientY-g.clientY)*g.pixel;draw();return;}
   const p=coords(event);
   if(g.kind==='marquee'){
     g.box={x:Math.min(p.x,g.start.x),y:Math.min(p.y,g.start.y),w:Math.abs(p.x-g.start.x),h:Math.abs(p.y-g.start.y)};
@@ -550,7 +561,7 @@ document.addEventListener('keydown',e=>{
   if(cmd&&key==='s'){e.preventDefault();actions.save();return;}
   if(typing)return;
   if(atBench()){if(cmd&&['z','y'].includes(key)){e.preventDefault();(key==='y'||e.shiftKey?actions.redo:actions.undo)();}else if(e.key==='Escape')pickBench(null);return;}
-  if(e.code==='Space'&&document.activeElement===stage){e.preventDefault();space=true;return;}
+  if(e.code==='Space'&&(document.activeElement===stage||document.activeElement===document.body)){e.preventDefault();space=true;return;}
   if(!cmd&&canvasVectors.key(e)){e.preventDefault();return;}
   if(e.key==='Escape'){if(gesture)stopGesture(false);else if(view.clean)actions.preview();else setSelection([]);return;}
   if(!cmd&&!e.altKey&&document.activeElement===stage){const tool={r:'rect',o:'ellipse',l:'line',t:'text',p:'vector'}[key];if(tool){e.preventDefault();insert(tool);return;}}
@@ -680,7 +691,7 @@ function missingLaserSetting(){
   }
   return null;
 }
-let planRevision=0;
+let planRevision=0,planning=false;
 function clearJob(){
   viewPlan=null;$('job-overlay').replaceChildren();artwork.removeAttribute('opacity');
 }
@@ -726,7 +737,6 @@ function updateNextAction(running){
   b.textContent=running?'Job in progress…':'Start job';
   b.disabled=running||busy;
   b.setAttribute('aria-disabled',String(!!block||b.disabled));
-  $('bench-preview').disabled=running||busy||!store.doc.items.length;
   $('job-trace-outline').disabled=running||busy||!store.doc.items.some(n=>!n.hidden&&n.opacity!==0);
   $('bench-frame').disabled=running||busy||!store.doc.items.some(n=>!n.hidden);
   $('bench-run-row').hidden=!machine.state.transport;
@@ -761,13 +771,14 @@ $('job-trace-outline').onclick=async()=>{
   }catch(error){status(messageFor(error));}
   finally{updateJob();}
 };
-$('bench-preview').addEventListener('click',generatePlan);
 function updateJob(){
   const s=machine.state, running=machineBusy(s);
   updateNextAction(running);
   updateBenchControls(running);
   $('job-show-canvas').disabled=running||busy;
   $('job-show-preview').disabled=running||busy||!store.doc.items.length;
+  $('job-show-preview').textContent=planning?'Preparing…':'Preview';
+  $('job-show-preview').setAttribute('aria-busy',String(planning));
   $('job-show-canvas').setAttribute('aria-pressed',String(!viewPlan||previewArtwork));
   $('job-show-preview').setAttribute('aria-pressed',String(!!viewPlan&&!previewArtwork));
   for(const button of $('bench-layers').querySelectorAll('button'))
@@ -990,7 +1001,7 @@ function refreshBenchLayers(){
     }
   }
   locate(store.doc.items);
-  const elements=[];
+  const elements=[];let jobPosition=0;
   for(const [band,label] of [['engraving','Engraving'],['cut','Cuts'],['skip','Skipped']]){
     const priority=new Map((store.doc.layerOrder?.[band]??[]).map((key,i)=>[key,i]));
     const layers=buckets[band].sort((a,b)=>(priority.get(a.id)??Infinity)-(priority.get(b.id)??Infinity)||0);
@@ -1035,7 +1046,9 @@ function refreshBenchLayers(){
         };
         row.append(grip);
       }else row.append(html('span'));
-      row.append(b);elements.push(row);
+      const number=html('span',band==='skip'?'':String(++jobPosition));
+      number.className='bench-layer-number';if(band!=='skip')number.setAttribute('aria-label','Job position '+jobPosition);
+      row.append(number,b);elements.push(row);
       if(benchMode!=='objects')for(const {n:g} of rows.filter(r=>r.owner===n.id&&
         (band==='cut'?r.n.mode==='cut':band==='engraving'?['engrave','mark','score'].includes(r.n.mode):modeOf(r.n)==='ignore'))){
         const sub=html('li'),pick=html('button',g.name);sub.className='bench-letter';
@@ -1213,6 +1226,47 @@ function simplifyExterior(ring,tolerance){
   const simplified=ring.filter((_,i)=>keep[i]);
   return simplified.length>=4?simplified:ring;
 }
+function roundExterior(ring,radius){
+  const vertices=ring.slice(0,-1),rounded=[];
+  function toward(a,b,distance){
+    const len=Math.hypot(b.x-a.x,b.y-a.y),t=len?Math.min(.33,distance/len):0;
+    return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
+  }
+  for(const [i,p] of vertices.entries()){
+    const a=toward(p,vertices[(i+vertices.length-1)%vertices.length],radius);
+    const b=toward(p,vertices[(i+1)%vertices.length],radius);
+    const segments=Math.max(2,Math.min(4,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/.22)));
+    for(let j=0;j<=segments;j++){
+      const t=j/segments,u=1-t;
+      rounded.push({x:u*u*a.x+2*t*u*p.x+t*t*b.x,y:u*u*a.y+2*t*u*p.y+t*t*b.y});
+    }
+  }
+  rounded.push(rounded[0]);
+  return rounded;
+}
+const outlineModes=new Set(['engrave','mark','score','cut']);
+function paintOutlineNode(node){
+  if(node.hidden||node.opacity===0||node.mode==='guide')return null;
+  if(node.children){
+    if(node.mode==='ignore')return null;
+    const children=node.children.map(paintOutlineNode).filter(Boolean);
+    if(!children.length)return null;
+    const layer=svg('g',{transform:'matrix('+nodeMatrix(node).join(' ')+')',opacity:node.opacity??1});
+    layer.append(...children);return layer;
+  }
+  if(node.type==='text'&&node.textOperations){
+    const steps=(textGlyphs(node)??[]).flatMap(g=>glyphJob(node,g)).filter(step=>outlineModes.has(step.mode));
+    if(!steps.length)return null;
+    const layer=svg('g',{transform:'matrix('+nodeMatrix(node).join(' ')+')',opacity:node.opacity??1});
+    for(const step of steps){
+      const fill=step.mode==='engrave'&&node.appearance!=='outline';
+      layer.append(svg('path',{d:step.d,fill:fill?'black':'none',
+        stroke:fill&&node.appearance!=='both'?'none':'black','stroke-width':Math.max(.15,node.strokeWidth??.7)}));
+    }
+    return layer;
+  }
+  return outlineModes.has(node.mode)?paintNode(node,false,false,false):null;
+}
 const exteriorCache=new WeakMap();
 function traceArtworkExterior(nodes){
   if(exteriorCache.has(nodes))return exteriorCache.get(nodes);
@@ -1221,7 +1275,7 @@ function traceArtworkExterior(nodes){
     // decoration or the preview strokes currently visible in the workbench.
     const scenery=svg('svg',{width:1,height:1,'aria-hidden':'true','pointer-events':'none',opacity:0});
     const group=svg('g');scenery.append(group);
-    group.append(...nodes.map(n=>paintNode(n,false,false,false)).filter(Boolean));
+    group.append(...nodes.map(paintOutlineNode).filter(Boolean));
     const nested=[...group.querySelectorAll('image')];
     await Promise.all(nested.map(el=>{
       const img=new Image();
@@ -1233,8 +1287,8 @@ function traceArtworkExterior(nodes){
     try{box=group.getBBox();}finally{scenery.remove();}
     if(!(box.width||box.height))return [];
     const span=Math.max(box.width,box.height);
-    const pad=Math.min(8,Math.max(1.6,span*.026));
-    const margin=pad*4;
+    const pad=Math.min(4,Math.max(.8,span*.013));
+    const margin=Math.max(4,pad*4);
     // Dilate first to leave clearance and join nearby details, then soften
     // corners before tracing only the outside of the resulting silhouette.
     const defs=svg('defs'), filter=svg('filter',{
@@ -1246,7 +1300,7 @@ function traceArtworkExterior(nodes){
       svg('feGaussianBlur',{stdDeviation:pad*.72}));
     defs.append(filter);
     const x=box.x-margin,y=box.y-margin,w=box.width+2*margin,h=box.height+2*margin;
-    const resolution=Math.min(5,720/Math.max(w,h));
+    const resolution=Math.min(8,1024/Math.max(w,h));
     const width=Math.max(1,Math.ceil(w*resolution)),height=Math.max(1,Math.ceil(h*resolution));
     const imageRoot=svg('svg',{width,height,viewBox:`${x} ${y} ${w} ${h}`,preserveAspectRatio:'none'});
     group.setAttribute('filter','url(#rough-exterior-filter)');
@@ -1259,7 +1313,13 @@ function traceArtworkExterior(nodes){
       const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Artwork outline is unavailable.');
       ctx.drawImage(image,0,0,width,height);
       const rings=traceSilhouette(readCanvasAlpha(ctx,width,height),width,height);
-      return rings.map(ring=>simplifyExterior(ring.map(q=>({x:x+q.x*w/width,y:y+q.y*h/height})),Math.max(.16,.85/resolution)));
+      return rings.map(ring=>{
+        const sampled=ring.map(q=>({x:x+q.x*w/width,y:y+q.y*h/height}));
+        const simplified=simplifyExterior(sampled,Math.max(.12,1.15/resolution));
+        // Flatten each gentle corner to a shared vector polyline so the
+        // displayed outline and the existing motion preview stay identical.
+        return roundExterior(simplified,Math.max(.24,pad*.42,1/resolution));
+      });
     }finally{URL.revokeObjectURL(url);}
   })();
   exteriorCache.set(nodes,promise);
@@ -1303,8 +1363,8 @@ async function generatePlan(){
   $('job-arm').checked=false;
   clearJob();
   const doc=store.doc,revision=++planRevision;
-  $('job-notice').hidden=true;$('job-notice').textContent='Preparing toolpaths…';
-  busy=true;updateJob();
+  $('job-notice').hidden=false;$('job-notice').textContent='Calculating toolpaths and generating G-code. No commands are sent to the machine.';
+  planning=true;busy=true;updateJob();
   try{
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     const options=readPlanSettings();
@@ -1313,7 +1373,7 @@ async function generatePlan(){
     viewPlan={...plan,doc,options,canvas:false};
     $('job-notice').hidden=true;
   }catch(error){if(revision===planRevision){$('job-notice').hidden=false;$('job-notice').textContent=messageFor(error);}}
-  finally{busy=false;renderJobPreview();}
+  finally{planning=false;busy=false;renderJobPreview();}
 }
 function invalidateJob(){
   planRevision++;
@@ -1328,7 +1388,7 @@ $('job-show-canvas').onclick=()=>{
 };
 $('job-show-preview').onclick=()=>{
   if(machineBusy(machine.state)||busy)return;
-  if(!viewPlan){showBenchTab('machine');generatePlan();return;}
+  if(!viewPlan){generatePlan();return;}
   if(previewArtwork){previewArtwork=false;renderJobPreview();}
 };
 const dropSurface=$('workbench');
