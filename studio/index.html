@@ -13,7 +13,7 @@
 <body class="at-workbench">
   <aside id="editor-tools" class="sidebar" aria-label="Project and object controls">
     <div class="studio-panel-header">
-      <div class="studio-name"><button class="studio-icon" id="prepare-open" aria-label="Back to Workbench" title="Back to Workbench">‹</button><input id="project-name" aria-label="Project name" maxlength="120"><button id="tools-close" class="studio-icon" aria-label="Close design tools">×</button></div>
+      <div class="studio-name"><input id="project-name" aria-label="Project name" maxlength="120"><button id="tools-close" class="studio-icon" aria-label="Close design tools">×</button></div>
       <div class="studio-document-actions">
         <details id="export-menu"><summary>File</summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
         <div class="undo-controls"><button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button></div>
@@ -84,6 +84,7 @@
   </aside>
   <main id="editor">
     <section id="workspace" aria-label="Design canvas">
+      <button id="prepare-open" class="studio-return" type="button">‹ Workbench</button>
       <svg id="stage" xmlns="http://www.w3.org/2000/svg" aria-label="Artwork on the design board" tabindex="0">
         <defs><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#90a5bb" stroke-opacity=".33" stroke-width=".28"></path></pattern></defs>
         <rect id="paper" fill="#ffffff"></rect><rect id="grid-cover" fill="url(#grid)" pointer-events="none"></rect>

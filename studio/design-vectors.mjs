@@ -257,7 +257,14 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
     }
     return false;
   }
-  return {sync,paint,down,move:movePointer,end,key,cancel,pen:penMode,edit:editMode,roundable(n){
+  function finishForHandoff(){
+    if(mode!=='pen'){cancel();return true;}
+    if(pointer||pen.length===1)return false;
+    if(pen.length>=2)finish(false);
+    else cancel();
+    return true;
+  }
+  return {sync,paint,down,move:movePointer,end,key,cancel,finishForHandoff,pen:penMode,edit:editMode,roundable(n){
     // Avoid parsing an unchanged SVG on every inspector redraw.
     return n?.type==='svg'&&geometry(n).some(c=>c?.length>2&&c.every(({type})=>['M','L','Z'].includes(type)));
   }};

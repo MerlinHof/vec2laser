@@ -304,3 +304,8 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 #workbench .job-form::-webkit-scrollbar,#editor-tools::-webkit-scrollbar,
 #bench-layers::-webkit-scrollbar,#layers::-webkit-scrollbar,
 #job-warnings::-webkit-scrollbar,dialog::-webkit-scrollbar{display:none}
+
+#prepare-open.studio-return{position:absolute;z-index:2;top:12px;right:12px;margin:0;
+  background:var(--panel);box-shadow:var(--shadow);font-size:13px;font-weight:680;min-height:36px}
+
+@media(max-width:720px){#workspace #vector-tools{top:55px}}

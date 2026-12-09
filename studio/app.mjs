@@ -37,14 +37,19 @@ function icon(name){const el=svg('svg',{viewBox:'0 0 24 24',width:16,height:16,'
 function iconButton(name,label){const b=html('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.append(icon(name));return b;}
 function status(msg){$('status').textContent=msg;$('bench-status').textContent=msg;}
 const atBench=()=>document.body.classList.contains('at-workbench');
-function changeWorkspace(workbench){
+function changeWorkspace(workbench,writeHistory=true){
   if(busy||machineBusy(machine.state)||workbench===atBench())return;
   if(gesture)stopGesture(false);
-  canvasVectors.cancel();
+  if(workbench){
+    try{if(!canvasVectors.finishForHandoff()){status('Finish or cancel the current Pen path before leaving.');return;}}
+    catch(error){status(messageFor(error));return;}
+    previewArtwork=true;
+  }else canvasVectors.cancel();
   $('job-arm').checked=false;
   setMobileTools(false);
   document.body.classList.toggle('at-workbench',workbench);
-  if(workbench?location.hash==='#design':location.hash!=='#design')history.pushState(null,'',workbench?'#workbench':'#design');
+  const hash=workbench?'#workbench':'#design';
+  if(writeHistory&&location.hash!==hash)history.pushState(null,'',hash);
   if(workbench){
     benchPicked.clear(); for(const id of selection)benchPicked.add(id);
     refreshBench();
@@ -1430,4 +1435,4 @@ try{
 
 refreshBench();
 if(location.hash==='#design')changeWorkspace(false);
-addEventListener('popstate',()=>changeWorkspace(location.hash!=='#design'));
+addEventListener('popstate',()=>changeWorkspace(location.hash!=='#design',false));
