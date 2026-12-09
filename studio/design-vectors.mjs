@@ -35,7 +35,7 @@ export function splitVectorCommand(commands,i){
   next.splice(i,1,...split.map(values=>({type:c.type,values})));
   return next;
 }
-export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,focusCanvas,status,getSingle,choose,add,change}){
+export function createCanvasVectors({$,stage,artwork,svg,coords,penCoords=coords,penMatrix=()=>[1,0,0,1,0,0],refresh,draw,focusCanvas,status,getSingle,choose,add,change}){
   let mode=null,pen=[],pointer=null,hover=null,edit=null,active=null;
   const cache=new WeakMap();
   const geometry=n=>{
@@ -50,7 +50,7 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const pixels=()=>Math.max(.000001,Math.hypot(B()?.a??1,B()?.b??0));
   const penPoint=e=>{
-    const p=coords(e),t=$('snap').checked?5:0;
+    const p=penCoords(e),t=$('snap').checked?5:0;
     return t?[Math.round(p.x/t)*t,Math.round(p.y/t)*t]:xy(p);
   };
   function initializeMode(next){
@@ -100,7 +100,7 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
     status('Pen active. Click to add points, or drag to make a curve.');
   }
   function renderedVector(id,index){
-    const layer=[...artwork.children].find(n=>n.dataset.id===id),root=layer?.querySelector('svg');
+    const layer=[...artwork.querySelectorAll('[data-id]')].find(n=>n.dataset.id===id),root=layer?.querySelector('svg');
     return root?vectorElements(root).filter(el=>!el.classList.contains('hit-stroke'))[index]:null;
   }
   // SVG coordinates may be in arbitrary viewBox units. Use the same
@@ -175,6 +175,7 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
     sync();
     const size=1/pixels(),path=(d,cls)=>svg('path',{d,class:cls});
     if(mode==='pen'){
+      g.setAttribute('transform',`matrix(${penMatrix().join(' ')})`);
       const preview=hover&&!pointer&&pen.length?[...pen,{anchor:hover}]:pen;
       if(preview.length>1)g.append(path(serializePath(commandsFromPen(preview)),'design-vector-draft'));
       for(const [i,p] of pen.entries()){
@@ -210,7 +211,7 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
     if(pointer)return true;
     if(mode==='pen'){
       const p=penPoint(e);
-      if(pen.length>=3&&distance(xy(coords(e)),pen[0].anchor)*pixels()<=12){finish(true);return true;}
+      if(pen.length>=3&&distance(xy(penCoords(e)),pen[0].anchor)*pixels()*Math.hypot(...penMatrix().slice(0,2))<=12){finish(true);return true;}
       if(pen.length>=1200){status('Finish this path before adding more points.');return true;}
       if(pen.length&&distance(p,pen.at(-1).anchor)*pixels()<1)return true;
       pen.push({anchor:p});hover=null;
@@ -234,7 +235,7 @@ export function createCanvasVectors({$,stage,artwork,svg,coords,refresh,draw,foc
   function movePointer(e){
     if(mode==='pen'){
       if(pointer?.id===e.pointerId){
-        const p=pen.at(-1),q=xy(coords(e));
+        const p=pen.at(-1),q=xy(penCoords(e));
         if(e.shiftKey){
           const dx=q[0]-p.anchor[0],dy=q[1]-p.anchor[1],r=Math.hypot(dx,dy),a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;
           q[0]=p.anchor[0]+r*Math.cos(a);q[1]=p.anchor[1]+r*Math.sin(a);

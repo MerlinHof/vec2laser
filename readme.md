@@ -27,6 +27,7 @@ The Mac and Windows packages aren't signed for public distribution. If your syst
 
 - Built-in text stays editable. Assign individual letters without converting the text. Outline engraving follows the vectors; fill engraving scans the painted area. **Convert to outlines** is for editing nodes. The built-in outline fonts cover Latin characters; import outlined SVG for other scripts.
 - For simple SVG imports, **Separate selected SVG** makes elements independently assignable. **Separate path segments** creates individual strokes and leaves them skipped until you assign them.
+- In either canvas, Ctrl-click (Cmd-click on Mac) to add or remove objects from the selection. In Design Studio, drag a side to resize one dimension or a corner to resize both. Hold Shift to preserve proportions. Expand a group in Layers or double-click it on the canvas to edit its contents.
 - In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** shows a loose, rounded exterior silhouette without interior holes.
 - Images support fill engraving and outline cutting. Cut follows all alpha contours on transparent images, including holes, and the image edge on opaque images. Red lines show these contours on the canvas. Complex SVG filters, masks and clipping may need to be flattened in the source application.
 
