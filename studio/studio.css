@@ -163,6 +163,7 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 #job-advanced .fields{gap:4px 8px}#job-advanced summary{font-size:13px}
 #job-preview:focus:not(:focus-visible){outline:none}
 #workbench .job-form button:focus-visible{outline-offset:1px}
+#bench-next-action[aria-disabled=true]{background:var(--surface);color:var(--muted);border-color:var(--edge);cursor:default}
 .marquee-box{fill:#4c83d42a;stroke:#377ac4;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
 /* Explicit desktop block size overrides the old grid's start alignment. */
 #workbench .job-form{align-self:stretch;max-height:calc(100dvh - 32px);overscroll-behavior:contain}
@@ -178,3 +179,8 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
   .bench-preview-controls .job-metrics:not(:has(#job-count:not([hidden]))){display:none}
   .bench-preview-controls .job-help{font-size:11px}.bench-run-buttons{margin:4px 0}
 }
+/* A little tolerance around real contours, never a box over transparent space. */
+.hit-stroke{fill:none!important;stroke:transparent!important;stroke-width:11px!important;stroke-dasharray:none!important;stroke-linecap:round!important;stroke-linejoin:round!important;vector-effect:non-scaling-stroke!important;pointer-events:visibleStroke!important;marker:none!important}
+.not-a-hit,.not-a-hit *{pointer-events:none!important}
+#job-preview.bench-hand,#job-preview.bench-space,#job-preview.bench-hand [data-pick],#job-preview.bench-space [data-pick]{cursor:grab}
+#job-preview.bench-dragging,#job-preview.bench-dragging [data-pick]{cursor:grabbing}

@@ -1,6 +1,7 @@
 import {normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
 import {parsePath,roundedRectPath} from './vector.mjs';
+import {textOutline} from './text-outline.mjs';
 
 export const JOB_DEFAULTS=Object.freeze({feed:600,power:200,spacing:.25,passes:1});
 const MAX_POINTS=240000,MAX_PIXELS=2_000_000;
@@ -21,6 +22,7 @@ function primitives(n,m){
     return flattenSVGPath(roundedRectPath(-x,-y,w,h,r,n.cornerSmoothing??0),m);
   }
   if(['ellipse','circle'].includes(type))return [arc(0,0,x,y,0,2*Math.PI,steps(Math.max(x,y)))];
+  if(type==='text'){const d=textOutline(n);if(d===null)throw Error('Some characters have no built-in outlines. Import an outlined SVG for this text.');return flattenSVGPath(d,m);}
   if(type==='line')return [[p(-x,y),p(x,-y)]];
   return null;
 }
@@ -230,7 +232,7 @@ async function scan(node,m,spacing,power,bounds,append,budget){
   if(node.type==='svg'||node.type==='image'){
     const src=await validateArtworkSource(node.src,node.type);
     paint.drawImage(await decode(src),-node.w/2,-node.h/2,node.w,node.h);
-  }else if(node.type==='text'){
+  }else if(node.type==='text'&&textOutline(node)===null){
     const lines=(node.text??'Text').split('\n').slice(0,40), lineH=node.h/Math.max(1,lines.length);
     paint.textAlign='center';paint.lineJoin='round';paint.lineWidth=node.strokeWidth??.7;
     paint.font='650 '+lineH*.88+'px '+(['sans-serif','serif','monospace'].includes(node.font)?node.font:'sans-serif');
@@ -245,7 +247,8 @@ async function scan(node,m,spacing,power,bounds,append,budget){
   }else{
     const outline=new Path2D();
     const {w,h,type}=node;
-    if(type==='rect'||type==='rectangle')outline.addPath(new Path2D(roundedRectPath(-w/2,-h/2,w,h,node.rx??2,node.cornerSmoothing??0)));
+    if(type==='text')outline.addPath(new Path2D(textOutline(node)));
+    else if(type==='rect'||type==='rectangle')outline.addPath(new Path2D(roundedRectPath(-w/2,-h/2,w,h,node.rx??2,node.cornerSmoothing??0)));
     else if(type==='ellipse'||type==='circle')outline.ellipse(0,0,w/2,h/2,0,0,TAU);
     else if(type==='line'){outline.moveTo(-w/2,h/2);outline.lineTo(w/2,-h/2);}
     else throw Error('Unsupported engraved object.');
@@ -339,7 +342,7 @@ export async function planJob(source,option={}){
       }
       let curves;
       if(node.type==='svg')curves=vectorSVG(node,m);
-      else if(['text','image'].includes(node.type))throw Error('Text and photo layers must use Engrave mode.');
+      else if(node.type==='image')throw Error('Photos must use Engrave mode.');
       else curves=primitives(node,m)?.map(line=>line.map(q=>apply(m,q)));
       if(!curves)throw Error('Unsupported vector layer.');
       for(const line of curves){

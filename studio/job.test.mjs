@@ -21,7 +21,7 @@ test('fails closed for offsets, settings and out-of-work-area artwork',async()=>
   await assert.rejects(planJob(doc,{power:110,maxS:100}),/Power/);
   await assert.rejects(planJob(doc,{passes:1.5}),/whole/);
   await assert.rejects(planJob({...doc,items:[{...rect,x:1}]}),/exceeds the work area/);
-  await assert.rejects(planJob({...doc,items:[{...rect,type:'text',text:'Cut text'}]}),/must use Engrave/);
+  await assert.rejects(planJob({...doc,items:[{...rect,type:'text',text:'字'}]}),/no built-in outlines/);
 });
 
 test('SVG arc tessellation keeps exact endpoints and transformed extrema',async()=>{
@@ -64,4 +64,11 @@ test('operation settings use their own feed, output, pass count, and duration',a
   await assert.rejects(planJob({width:100,height:75,items:[rect]},{
     operations:{cut:{power:101}},maxS:100
   }),/Cut · Power/);
+});
+
+test('editable text is cut from vector contours and preserves letter counters',async()=>{
+  const text={...rect,type:'text',name:'Letter B',text:'B',font:'sans-serif'};
+  const job=await planJob({width:100,height:75,items:[text]});
+  assert.equal(job.paths.length,3);
+  assert(job.paths.every(({mode,points})=>mode==='cut'&&points[0].x===points.at(-1).x&&points[0].y===points.at(-1).y));
 });

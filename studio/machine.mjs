@@ -119,28 +119,6 @@ function webSerialTransport(port,serial){
   };
 }
 
-function simulatorTransport(){
-  let onData,closed=false,runningUntil=0,writes=0;
-  return {
-    start(callback){onData=callback;},
-    async write(data){
-      if(closed)throw new Error('Simulator disconnected.');
-      // Keep large dry runs quick while periodically yielding for the Cancel control.
-      if(++writes%64===0)await delay(0);
-      if(closed)return;
-      if(data==='?')onData('<'+(Date.now()<runningUntil?'Run':'Idle')+'|WPos:0.000,0.000,0.000>\r\n');
-      else if(data==='$I\n')onData('[VER:1.1h.simulator]\r\nok\r\n');
-      else if(data==='$$\n')onData('$30=1000\r\n$31=0\r\n$32=1\r\nok\r\n');
-      else if(data==='\x18'){runningUntil=0;onData("Grbl 1.1h [\x27$\x27 for help]\r\n");}
-      else if(data!=='!'){
-        if(data.startsWith('G0 ')||data.startsWith('G1 X'))runningUntil=Date.now()+140;
-        onData('ok\r\n');
-      }
-    },
-    async close(){closed=true;}
-  };
-}
-
 export function createMachine({onState=()=>{},serial=globalThis.navigator?.serial,timeout=DEFAULT_TIMEOUT,
   poll=150,idleTimeout=900000,transportFactory}={}){
   let state={status:'disconnected',transport:null,sent:0,total:0,controller:null,settings:null,message:''};
@@ -273,9 +251,8 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
     let session,port,serialOpened=false;
     try{
       if(transportFactory)session=await transportFactory(kind);
-      else if(kind==='simulator')session=simulatorTransport();
       else{
-        if(!serial?.requestPort)throw new Error('Web Serial is unavailable. Use a supported browser in a secure context, or use the simulator.');
+        if(!serial?.requestPort)throw new Error('Web Serial is unavailable. Use a supported browser in a secure context.');
         port=await serial.requestPort();
         if(token.signal.aborted)throw token.signal.reason;
         await port.open({baudRate:115200});serialOpened=true;
@@ -292,7 +269,7 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
       ensureIdle(status);
       const settings=await identity(session,token.signal);
       ensureIdle(await query(session,token.signal));
-      publish({status:'ready',settings,message:kind==='serial'?'Connected. Verify work zero, material, and all physical safety controls before starting.':'Simulator ready. No hardware will move.'});
+      publish({status:'ready',settings,message:'Connected. Verify work zero, material, and all physical safety controls before starting.'});
       return api.state;
     }catch(error){
       if(link===session)link=null;
@@ -368,7 +345,6 @@ export function createMachine({onState=()=>{},serial=globalThis.navigator?.seria
   const api={
     get state(){return structuredClone(state);},
     connectSerial:()=>connect('serial'),
-    connectSimulator:()=>connect('simulator'),
     run,
     async cancel(){
       if(operation?.kind!=='run')return false;

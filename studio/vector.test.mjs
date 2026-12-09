@@ -54,3 +54,14 @@ test('independent strokes preserve curve controls, subpath starts and closing ed
     'M 1 2 L 5 2','M 5 2 Q 9 10 11 2','M 11 2 L 1 2','M 20 21 A 4 5 0 0 1 24 30'
   ]);
 });
+
+test('rounding makes tangent cubic corners without consuming short edges',async()=>{
+  const {roundPolyline}=await import('./vector.mjs');
+  const box=parsePath('M0 0 L6 0 L6 3 L0 3 Z');
+  const soft=roundPolyline(box,100);
+  assert.equal(soft.filter(s=>s.type==='C').length,4);
+  assert.equal(soft.at(-1).type,'Z');
+  assert(soft.every(({values})=>values.every((v,i)=>v>=0&&v<=(i%2?3:6))));
+  const open=roundPolyline(parsePath('M0 0 L10 0 L10 10'),2,.5);
+  assert.deepEqual(open[0].values,[0,0]);assert.deepEqual(open.at(-1).values,[10,10]);
+});

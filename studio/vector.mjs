@@ -130,3 +130,46 @@ C ${e} ${b-r+h} ${e-r+h} ${b} ${e-r} ${b} H ${x+r}
 C ${x+r-h} ${b} ${x} ${b-r+h} ${x} ${b-r} V ${y+r}
 C ${x} ${y+r-h} ${x+r-h} ${y} ${x+r} ${y} Z`;
 }
+
+// Round only straight-to-straight corners. Scale the trim on short edges so
+// adjacent corners never consume or reverse the connecting segment.
+export function roundPolyline(commands,radius,smoothing=0){
+  if(!Number.isFinite(radius)||radius<=0)throw Error('Enter a positive corner radius.');
+  if(!commands.length||commands.some(c=>!['M','L','Z'].includes(c.type)))throw Error('Select a path made of straight segments to round its corners.');
+  const result=[];
+  let points=[],count=0;
+  const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  function flush(close){
+    if(close&&points.length>1&&length(points[0],points.at(-1))<1e-8)points.pop();
+    const n=points.length;if(!n)return;
+    const corners=points.map((p,i)=>{
+      if(n<3||!close&&(i===0||i===n-1))return null;
+      const a=points[(i+n-1)%n],b=points[(i+1)%n],da=length(p,a),db=length(p,b);
+      if(da<1e-8||db<1e-8)return null;
+      const cos=((a[0]-p[0])*(b[0]-p[0])+(a[1]-p[1])*(b[1]-p[1]))/(da*db);
+      if(Math.abs(cos)>=.99999)return null;
+      const angle=Math.acos(Math.max(-1,Math.min(1,cos)));
+      const trim=Math.min(radius/Math.tan(angle/2),da*.499,db*.499);
+      const entry=lerp(p,a,trim/da),exit=lerp(p,b,trim/db);
+      return {entry,exit,control:Math.min(.92,Math.tan((Math.PI-angle)/4)*4/3*Math.tan(angle/2)+.18*smoothing)};
+    });
+    let cursor;
+    const emit=(type,values)=>{result.push({type,values});cursor=values.slice(-2);};
+    emit('M',corners[0]?.entry??points[0]);
+    for(let i=0;i<n;i++){
+      const p=points[i],c=corners[i],entry=c?.entry??p;
+      if(length(cursor,entry)>1e-8)emit('L',entry);
+      if(c){
+        const t=c.control;
+        emit('C',[...lerp(c.entry,p,t),...lerp(c.exit,p,t),...c.exit]);count++;
+      }
+    }
+    if(close)result.push({type:'Z',values:[]});
+    points=[];
+  }
+  for(const c of commands){if(c.type==='M'){flush(false);points.push(c.values);}else if(c.type==='L')points.push(c.values);else flush(true);}
+  flush(false);
+  if(!count)throw Error('No eligible corners were found.');
+  return result;
+}

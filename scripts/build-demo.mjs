@@ -8,6 +8,7 @@ const out=join(root,'dist','demo');
 // from being published if an unrelated file is added to the checkout.
 const files=[
   'studio/index.html','studio/app.mjs','studio/io.mjs','studio/job.mjs',
+  'studio/text-outline.mjs','studio/fonts/sans.mjs','studio/fonts/serif.mjs','studio/fonts/mono.mjs','studio/fonts/LICENSE-Liberation.txt',
   'studio/model.mjs','studio/vector-editor.mjs','studio/vector.mjs',
   'studio/studio.css','studio/studio-illustration.svg',
   'studio/examples/ridge.svg','studio/examples/ridge-dawn.jpg'
@@ -18,8 +19,8 @@ for(const file of files){
   await mkdir(dirname(target),{recursive:true});
   await copyFile(join(root,file),target);
 }
-await copyFile(join(root,'scripts','demo-machine.mjs'),join(out,'studio','machine.mjs'));
+await copyFile(join(root,'scripts','offline-machine.mjs'),join(out,'studio','machine.mjs'));
 await writeFile(join(out,'studio','demo-config.mjs'),'export const DEMO=true;\n');
 await writeFile(join(out,'.nojekyll'),'');
 await writeFile(join(out,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./studio/"><title>Vec2Laser Studio Online Demo</title><a href="./studio/">Open the Vec2Laser Studio demo</a></html>\n');
-console.log('Simulator-only demo written to dist/demo');
+console.log('Browser preview written to dist/demo');

@@ -1,5 +1,5 @@
 import {sanitizeSVG} from './io.mjs';
-import {parsePath,serializePath,pathHandles,individualSegments} from './vector.mjs';
+import {parsePath,serializePath,pathHandles,individualSegments,roundPolyline} from './vector.mjs';
 
 const NS='http://www.w3.org/2000/svg';
 const ATTRS={
@@ -195,6 +195,7 @@ export function createVectorEditor($,{apply}){
     picker.replaceChildren(option('Choose an element',''),...items);
     picker.value=String(pairs.findIndex(([o])=>o===selected));if(picker.selectedIndex<0)picker.value='';
     $('vector-properties').hidden=!selected;$('vector-path-fields').hidden=!commands.length;
+    $('vector-round').hidden=!commands.length||commands.some(c=>!['M','L','Z'].includes(c.type));
     $('vector-close-path').disabled=!drawPoints||drawPoints.length<3;
     $('vector-finish-path').disabled=!drawPoints||drawPoints.length<2;
     $('vector-draw').setAttribute('aria-pressed',String(!!drawPoints));
@@ -282,6 +283,14 @@ export function createVectorEditor($,{apply}){
     if(!selected)return;
     const parent=selected.parentElement;selected.remove();dirty=true;renderArtwork();select(parent!==root?parent:null);
     notice('Element removed from this edit. Discard changes to restore it.');
+  });
+  $('vector-round-apply').addEventListener('click',()=>{
+    try{
+      const radius=$('vector-radius'),smooth=$('vector-smoothing');
+      if(!radius.reportValidity()||!smooth.reportValidity())return;
+      commands=roundPolyline(commands,radius.valueAsNumber,smooth.valueAsNumber/100);segment=0;
+      writePath();panel();handles();notice('Corners rounded. Drag Bézier handles to refine them.');
+    }catch(error){notice(error.message);}
   });
   $('vector-to-path').addEventListener('click',()=>{try{convert();}catch(e){notice(e.message);}});
   stage.addEventListener('pointerdown',e=>{

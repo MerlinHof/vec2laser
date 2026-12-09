@@ -55,7 +55,6 @@
           <div class="fields"><label>Radius (mm)<input id="corner-radius" type="number" min="0" max="1000" step="0.5"></label><label>Smoothing (%)<input id="corner-smoothing" type="number" min="0" max="100" step="5"></label></div>
         </div>
         <button id="vector-open" type="button" hidden>✧ Edit SVG elements</button>
-        <label id="operation-row" class="stack">Job operation<select id="operation"><option value="engrave">Engrave</option><option value="score">Score (line engrave)</option><option value="cut">Cut outline</option><option value="ignore">Skip in job</option></select></label>
         <details id="image-fields" class="image-settings" hidden open><summary>Image adjustments</summary>
           <label>Brightness <input id="brightness" type="range" min="-100" max="100" value="0"><output id="brightness-value">0</output></label>
           <label>Contrast <input id="contrast" type="range" min="-100" max="100" value="0"><output id="contrast-value">0</output></label>
@@ -112,6 +111,10 @@
             <label class="stack">Segment or anchor<select id="vector-segment"></select></label>
             <label id="vector-kind-row" class="stack">Segment type<select id="vector-kind"><option value="L">Straight line</option><option value="Q">Quadratic Bézier</option><option value="C">Cubic Bézier</option><option value="A">Elliptical arc</option></select></label>
             <div class="fields" id="vector-coordinates"></div>
+            <div id="vector-round" class="corner-fields" hidden>
+              <h3>Round corners</h3><div class="fields"><label>Radius (SVG units)<input id="vector-radius" type="number" min=".01" max="10000" value="4" step="any" required></label><label>Smoothing (%)<input id="vector-smoothing" type="number" min="0" max="100" value="0" step="1" required></label></div>
+              <button id="vector-round-apply" type="button">Round corners</button>
+            </div>
           </div>
         </div>
       </section>
@@ -125,12 +128,12 @@
         <div id="workbench-empty" class="job-empty">
           <div class="canvas-empty-card"><span class="eyebrow">LASER WORKBENCH</span><h2>Start with artwork</h2><p>Drop an image or SVG onto the canvas, or draw in Design Studio.</p><div class="job-empty-actions"><button class="primary" data-action="import">Import artwork</button><button data-action="demo">Open sample</button></div></div>
         </div>
-        <div class="bench-canvas-tools"><button type="button" id="bench-frame" aria-pressed="false">Outline preview</button><button type="button" id="bench-fit">Fit view</button><output id="bench-zoom">100%</output></div>
+        <div class="bench-canvas-tools"><button type="button" id="bench-pan" aria-pressed="false" title="Drag to pan · hold Space for temporary pan">Pan</button><button type="button" id="bench-frame" aria-pressed="false">Outline preview</button><button type="button" id="bench-fit">Fit</button><output id="bench-zoom">100%</output></div>
         <div class="bench-canvas-note"><p id="job-notice" role="status" hidden></p><p class="bench-status" id="bench-status" role="status"></p></div>
       </section>
       <aside class="job-form" aria-label="Workbench controls">
         <div class="bench-rail-scroll">
-        <header class="bench-brand"><span class="mark" aria-hidden="true">✦</span><div><p>VEC2LASER <span id="mode-label" hidden>· DEMO</span></p><h1 id="job-title">Workbench</h1></div></header>
+        <header class="bench-brand"><span class="mark" aria-hidden="true">✦</span><div><p>VEC2LASER <span id="mode-label" hidden>· WEB</span></p><h1 id="job-title">Workbench</h1></div></header>
         <section class="bench-document" aria-label="Project">
           <div><h2 id="bench-project-name"></h2><p id="bench-project-meta"></p></div>
           <div class="bench-files">
@@ -185,7 +188,7 @@
         <section class="bench-preview-controls" aria-label="Preview and run">
           <div class="job-metrics"><span id="job-distance">—</span><span id="job-duration">—</span><span id="job-count">—</span></div>
           <ul id="job-warnings"></ul>
-          <div class="bench-run-buttons"><button id="job-show-canvas" type="button" hidden>Show artwork</button><button id="bench-preview" type="button">Preview job</button><button id="bench-next-action" type="button" class="primary">Simulate job</button></div>
+          <div class="bench-run-buttons"><button id="job-show-canvas" type="button" hidden>Show artwork</button><button id="bench-preview" type="button">Preview job</button><button id="bench-next-action" type="button" class="primary">Start job</button></div>
           <p id="bench-next-note" class="job-help"></p>
         </section>
       </aside>

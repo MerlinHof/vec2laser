@@ -120,26 +120,3 @@ test('cancel interrupts a pending acknowledgment, and cable loss remains visibly
   assert.equal(lost.machine.state.status,'error');
   assert.match(lost.machine.state.message,/unknown/);
 });
-test('no hardware simulator exercises the same acknowledged stream and Idle lifecycle',async()=>{
-  const machine=createMachine({poll:5});
-  await machine.connectSimulator();
-  assert.equal(machine.state.transport,'simulator');
-  await machine.run(job,limits);
-  assert.equal(machine.state.status,'complete');
-  assert.equal(machine.state.sent,job.length);
-  await machine.disconnect();
-});
-
-test('actual Studio outline generator feeds the simulator without rewriting its output',async()=>{
-  const {planJob}=await import('./job.mjs');
-  const doc={name:'Integration',width:100,height:100,items:[
-    {type:'rect',id:'r',x:52,y:20,w:52,h:23,angle:14,mode:'cut'}
-  ]};
-  const plan=await planJob(doc,{feed:500,power:150,maxS:1000,origin:'bottom-left'});
-  const machine=createMachine({poll:5});
-  await machine.connectSimulator();
-  await machine.run(plan.gcode,{...limits,maxFeed:500});
-  assert.equal(machine.state.status,'complete');
-  assert.equal(machine.state.sent,plan.gcode.trim().split('\n').length);
-  await machine.disconnect();
-});
