@@ -1,3 +1,5 @@
+import {clipRegion,clipPolyline} from './clip-geometry.mjs';
+import {isMaskShape,maskContent} from './design-masks.mjs';
 import {loadImageAlphaContours} from './raster-outline.mjs';
 import {normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
@@ -224,10 +226,15 @@ async function imageOutline(node,m,budget){
   if(!rings.length)throw Error('Image has no visible outline.');
   return rings.map(ring=>ring.map(q=>apply(m,p((q.x/w-.5)*node.w,(q.y/h-.5)*node.h))));
 }
-async function scan(node,m,spacing,power,bounds,append,budget){
+async function scan(node,m,spacing,power,bounds,append,budget,clips){
   const stroke=node.appearance==='fill'&&node.type!=='line'?0:(node.strokeWidth??.7)/2;
   const x=node.w/2+stroke,y=node.h/2+stroke;
   const b=box([p(-x,-y),p(x,-y),p(x,y),p(-x,y)].map(q=>apply(m,q)));
+  for(const clip of clips){
+    b.minX=Math.max(b.minX,clip.minX);b.maxX=Math.min(b.maxX,clip.maxX);
+    b.minY=Math.max(b.minY,clip.minY);b.maxY=Math.min(b.maxY,clip.maxY);
+  }
+  if(clips.length&&(b.minX>=b.maxX||b.minY>=b.maxY))return;
   bounds(b);
   const w=Math.max(1,Math.ceil((b.maxX-b.minX)/spacing)),h=Math.max(1,Math.ceil((b.maxY-b.minY)/spacing));
   if(w>4096||h>4096||w*h>budget.remaining)throw Error('Engraving exceeds the raster limit. Increase line spacing or reduce the artwork size.');
@@ -333,11 +340,32 @@ export async function planJob(source,option={}){
     if(count>MAX_POINTS)throw Error('Job output limit exceeded. Increase line spacing, reduce passes or simplify artwork.');
     paths.push({points,power:s,mode,feed,passes,sourceKey,layerId});
   }
-  async function visit(node,parent=identity,opacity=1){
+  function appendClipped(coords,power,mode,id,layer,clips){
+    for(const line of clipPolyline(coords,clips)){
+      if(line.length<2)continue;
+      check(box(line));
+      append(line,power,mode,id,layer);
+    }
+  }
+  async function visit(node,parent=identity,opacity=1,clips=[]){
     if(node.hidden||node.mode==='guide'||node.opacity===0||node.mode==='ignore'&&!(node.type==='text'&&Object.keys(node.textOperations??{}).length))return;
     const m=multiply(parent,nodeMatrix(node));
     if(node.type==='group'){
-      for(const child of node.children)await visit(child,m,opacity*(node.opacity??1));
+      let nested=clips;
+      if(node.clipSource){
+        const stencil=node.children.find(c=>c.id===node.clipSource);
+        if(!isMaskShape(stencil))return; // Matches the empty design clip.
+        const matrix=multiply(m,nodeMatrix(stencil));
+        const round=stencil.type==='ellipse'||stencil.type==='circle';
+        const scale=Math.max(Math.hypot(matrix[0],matrix[1]),Math.hypot(matrix[2],matrix[3]));
+        const size=Math.max(stencil.w,stencil.h)/2;
+        const steps=Math.min(2048,Math.max(32,4*Math.ceil(Math.PI/4*Math.sqrt(size*scale/.004))));
+        const ring=round?arc(0,0,stencil.w/2,stencil.h/2,0,TAU,steps):primitives(stencil,matrix)[0];
+        const region=clipRegion(ring.map(q=>apply(matrix,q)));
+        if(region.empty)return;
+        nested=[...clips,region];
+      }
+      for(const child of maskContent(node))await visit(child,m,opacity*(node.opacity??1),nested);
       return;
     }
     if(node.mode==='none')return;
@@ -349,17 +377,16 @@ export async function planJob(source,option={}){
         const fills=steps.filter(x=>x.mode==='engrave');
         if(fills.length){
           const {spacing,power}=forMode('engrave');
-          await scan({...node,renderTextOutline:fills.map(x=>x.d).join(' '),opacity:opacity*(node.opacity??1)},m,spacing,power,check,(coords,power,mode)=>append(coords,power,mode,node.id),budget);
+          await scan({...node,renderTextOutline:fills.map(x=>x.d).join(' '),opacity:opacity*(node.opacity??1)},m,spacing,power,check,(coords,power,mode)=>appendClipped(coords,power,mode,node.id,node.id,clips),budget,clips);
         }
         for(const step of steps.filter(x=>x.mode!=='engrave'))for(const line of flattenSVGPath(step.d,m).map(points=>points.map(q=>apply(m,q)))){
-          for(const q of line)check({minX:q.x,minY:q.y,maxX:q.x,maxY:q.y});
-          append(line,forMode(step.mode).power,step.mode,node.id+'#'+step.key,node.id);
+          appendClipped(line,forMode(step.mode).power,step.mode,node.id+'#'+step.key,node.id,clips);
         }
         return;
       }
       const {spacing,power}=forMode(mode);
       if(mode==='engrave'){
-        await scan({...node,opacity:opacity*(node.opacity??1)},m,spacing,power,check,(coords,power,mode)=>append(coords,power,mode,node.id),budget);
+        await scan({...node,opacity:opacity*(node.opacity??1)},m,spacing,power,check,(coords,power,mode)=>appendClipped(coords,power,mode,node.id,node.id,clips),budget,clips);
         return;
       }
       let curves;
@@ -368,8 +395,7 @@ export async function planJob(source,option={}){
       else curves=primitives(node,m)?.map(line=>line.map(q=>apply(m,q)));
       if(!curves)throw Error('Unsupported vector layer.');
       for(const line of curves){
-        for(const q of line)check({minX:q.x,minY:q.y,maxX:q.x,maxY:q.y});
-        append(line,power,mode,node.id);
+        appendClipped(line,power,mode,node.id,node.id,clips);
       }
     }catch(error){throw Error(node.name+': '+error.message,{cause:error});}
   }

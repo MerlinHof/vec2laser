@@ -120,3 +120,36 @@ test('layer priority is local to engraving and cuts and cannot override engravin
   const result=await planJob(doc);
   assert.deepEqual(result.paths.map(p=>p.layerId),['mark-b','mark-a','cut-b','cut-a']);
 });
+const clippedGroup=(children,stencil,extra={})=>({
+  id:'group-'+stencil.id,name:'Mask group',type:'group',mode:'none',x:50,y:35,w:60,h:40,baseW:60,baseH:40,
+  ...extra,clipSource:stencil.id,children:[...children,stencil]
+});
+const maskShape={id:'stencil',type:'rect',x:0,y:0,w:8,h:20,rx:0,mode:'cut'};
+test('mask trims cut lines without cutting the stencil or closing the cropped strokes',async()=>{
+  const carrier={...rect,x:0,y:0,w:20,h:10};
+  const source={width:100,height:75,items:[clippedGroup([carrier],maskShape)]};
+  const job=await planJob(source);
+  assert.deepEqual(job.paths.map(({points,layerId})=>({points,layerId})),[
+    {points:[{x:46,y:30},{x:54,y:30}],layerId:'a'},
+    {points:[{x:54,y:40},{x:46,y:40}],layerId:'a'}
+  ]);
+  assert.equal(job.distance,16);
+  assert.equal((job.gcode.match(/^M5$/mg)??[]).length,3);
+  assert.equal((job.gcode.match(/^G0 /mg)??[]).length,2);
+});
+test('nested masks intersect in artboard millimetres, including flips of the output origin',async()=>{
+  const long={...rect,type:'line',x:0,y:0,w:80,h:0};
+  const inner=clippedGroup([long],{...maskShape,id:'inside',type:'ellipse',w:18,h:10},{x:0,y:0,angle:90});
+  const outer=clippedGroup([inner],{...maskShape,w:42,h:6});
+  const job=await planJob({width:100,height:75,items:[outer]},{origin:'bottom-left'});
+  assert.deepEqual(job.paths[0].points,[{x:50,y:43},{x:50,y:37}]);
+});
+test('check visible strokes for work area but never make an out-of-bounds stroke',async()=>{
+  const wide={...rect,type:'line',x:0,y:0,w:200,h:0};
+  const safe=clippedGroup([wide],maskShape);
+  const doc={width:100,height:75,items:[safe]};
+  assert.deepEqual((await planJob(doc)).bounds,{minX:46,minY:35,maxX:54,maxY:35});
+  await assert.rejects(planJob({...doc,items:[{...safe,x:1}]}),/exceeds the work area/);
+  const hidden=clippedGroup([wide],{...maskShape,hidden:true});
+  await assert.rejects(planJob({...doc,items:[hidden]}),/No job paths/);
+});

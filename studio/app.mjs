@@ -1,4 +1,4 @@
-import {hasDesignMasks,DESIGN_MASK_NOTICE,maskCandidate,makeDesignMask,releaseDesignMask,renderDesignClip,maskContent} from './design-masks.mjs';
+import {maskCandidate,makeDesignMask,releaseDesignMask,renderDesignClip,maskContent} from './design-masks.mjs';
 import {canvasViewBox,makeRulers} from './rulers.mjs';
 import {DEMO} from './demo-config.mjs';
 import {uid,blank,makeStore,normalizeProject,group,ungroup,duplicate,align,multiply,nodeMatrix,selectionBounds,bounds} from './model.mjs';
@@ -886,7 +886,7 @@ function activeOperations(){
   const modes=new Set();
   const visit=n=>{
     if(n.hidden||n.opacity===0||n.mode==='guide'||n.mode==='ignore'&&!n.textOperations)return;
-    if(n.type==='group')n.children.forEach(visit);
+    if(n.type==='group')maskContent(n).forEach(visit);
     else if(n.type==='text'&&n.textOperations){
       for(const g of textGlyphs(n)??[])for(const {mode} of glyphJob(n,g))if(['engrave','mark','score','cut'].includes(mode))modes.add(mode);
     }else if(['engrave','mark','score','cut'].includes(n.mode))modes.add(n.mode);
@@ -932,7 +932,6 @@ function paintPaths(target,plan,doc){
     'stroke-width':g.raster?(plan.options.operations?.engrave?.spacing??.35)*.94:1.55,...(g.raster?{}:{'vector-effect':'non-scaling-stroke'}),'data-preview-kind':g.raster?'raster':'vector','stroke-linecap':'round','stroke-linejoin':'round'}));
 }
 function runBlock(){
-  if(hasDesignMasks(store.doc.items))return DESIGN_MASK_NOTICE;
   const s=machine.state;
   if(s.transport!=='serial')return 'Connect your machine.';
   if(!['ready','complete'].includes(s.status))return 'Wait for the connected machine to be ready.';
@@ -952,9 +951,8 @@ function updateNextAction(running){
   b.textContent=running?'Job in progress…':'Start job';
   b.disabled=running||busy;
   b.setAttribute('aria-disabled',String(!!block||b.disabled));
-  const masked=hasDesignMasks(store.doc.items);
-  $('job-trace-outline').disabled=running||busy||masked||!store.doc.items.some(n=>!n.hidden&&n.opacity!==0);
-  $('bench-frame').disabled=running||busy||masked||!store.doc.items.some(n=>!n.hidden);
+  $('job-trace-outline').disabled=running||busy||!store.doc.items.some(n=>!n.hidden&&n.opacity!==0);
+  $('bench-frame').disabled=running||busy||!store.doc.items.some(n=>!n.hidden);
   $('bench-run-row').hidden=!machine.state.transport;
 }
 $('bench-next-action').addEventListener('click',async()=>{
@@ -964,7 +962,6 @@ $('bench-next-action').addEventListener('click',async()=>{
   finally{updateJob();}
 });
 $('job-trace-outline').onclick=async()=>{
-  if(hasDesignMasks(store.doc.items)){status(DESIGN_MASK_NOTICE);return;}
   if(busy||machineBusy(machine.state))return;
   const state=machine.state;
   if(state.transport!=='serial'||!['ready','complete'].includes(state.status)){
@@ -993,10 +990,7 @@ function updateJob(){
   updateNextAction(running);
   updateBenchControls(running);
   $('job-show-canvas').disabled=running||busy;
-  const masked=hasDesignMasks(store.doc.items);
-  $('job-show-preview').disabled=running||busy||masked||!store.doc.items.length;
-  $('bench-mask-notice').hidden=!masked;
-  $('bench-mask-notice').textContent=masked?DESIGN_MASK_NOTICE:'';
+  $('job-show-preview').disabled=running||busy||!store.doc.items.length;
   $('job-show-preview').textContent=planning?'Preparing…':'Preview';
   $('job-show-preview').setAttribute('aria-busy',String(planning));
   $('job-show-canvas').setAttribute('aria-pressed',String(!viewPlan||previewArtwork));
@@ -1475,10 +1469,10 @@ function paintOutlineNode(node){
   if(node.hidden||node.opacity===0||node.mode==='guide')return null;
   if(node.children){
     if(node.mode==='ignore')return null;
-    const children=node.children.map(paintOutlineNode).filter(Boolean);
+    const children=maskContent(node).map(paintOutlineNode).filter(Boolean);
     if(!children.length)return null;
     const layer=svg('g',{transform:'matrix('+nodeMatrix(node).join(' ')+')',opacity:node.opacity??1});
-    layer.append(...children);return layer;
+    renderDesignClip(layer,node,svg).append(...children);return layer;
   }
   if(node.type==='text'&&node.textOperations){
     const steps=(textGlyphs(node)??[]).flatMap(g=>glyphJob(node,g)).filter(step=>outlineModes.has(step.mode));
@@ -1573,7 +1567,6 @@ function renderJobPreview(){
   target.replaceChildren(paper,grid);
   if(showPlan){const paths=svg('g');paintPaths(paths,viewPlan,d);target.append(paths);}
   else if(d.items.length){target.append(cachedBenchArtwork);paintBenchSelection();}
-  if(hasDesignMasks(d.items))showFrame=false;
   if(showFrame)paintVisibleOutline(target,d.items);
   $('bench-frame').setAttribute('aria-pressed',String(showFrame));
   $('job-distance').textContent=viewPlan?viewPlan.distance.toFixed(0)+' mm marked':'—';
@@ -1586,7 +1579,6 @@ function renderJobPreview(){
   updateJob();
 }
 async function generatePlan(){
-  if(hasDesignMasks(store.doc.items)){status(DESIGN_MASK_NOTICE);return;}
   if(machineBusy(machine.state)||busy||!store.doc.items.length)return;
   previewArtwork=false;
   $('job-arm').checked=false;

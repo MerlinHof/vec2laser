@@ -1,7 +1,6 @@
 import {group,nodeMatrix,uid} from './model.mjs';
 import {roundedRectPath} from './vector.mjs';
 
-export const DESIGN_MASK_NOTICE='This project uses a design mask. Export SVG or PNG from Design Studio, or remove the mask before preparing a job.';
 export const isMaskShape=n=>!!n&&!n.hidden&&n.opacity!==0&&['rect','rectangle','ellipse','circle'].includes(n.type);
 export const hasDesignMasks=items=>items.some(n=>!!n.clipSource||!!n.children&&hasDesignMasks(n.children));
 export const maskContent=n=>n.clipSource?n.children.filter(c=>c.id!==n.clipSource):n.children;

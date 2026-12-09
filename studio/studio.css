@@ -351,4 +351,3 @@ body,body.at-workbench{display:block;height:100dvh;min-height:0;overflow:hidden;
 #prepare-open.studio-return{top:32px}
 #workspace #vector-tools{top:48px}
 @media(max-width:720px){#workspace #vector-tools{top:73px}}
-.bench-mask-notice{margin:0 0 10px;padding:8px 10px;border:1px solid var(--edge);background:var(--soft);border-radius:8px;font-size:12px}
