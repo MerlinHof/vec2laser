@@ -8,9 +8,9 @@ Design artwork and prepare laser jobs in one app, with a separate workspace for 
 
 | macOS | Windows | Linux |
 | :--- | :--- | :--- |
-| [Apple Silicon (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-mac-arm64.dmg) · [Intel (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-mac-x64.dmg) | [Windows x64 (.exe)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-win-x64.exe) | [Debian / Ubuntu x64 (.deb)](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/Vec2Laser-Studio-0.7.0-linux-amd64.deb) |
+| [Apple Silicon (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.8.0/Vec2Laser-Studio-0.8.0-mac-arm64.dmg) · [Intel (.dmg)](https://github.com/MerlinHof/vec2laser/releases/download/v0.8.0/Vec2Laser-Studio-0.8.0-mac-x64.dmg) | [Windows x64 (.exe)](https://github.com/MerlinHof/vec2laser/releases/download/v0.8.0/Vec2Laser-Studio-0.8.0-win-x64.exe) | [Debian / Ubuntu x64 (.deb)](https://github.com/MerlinHof/vec2laser/releases/download/v0.8.0/Vec2Laser-Studio-0.8.0-linux-amd64.deb) |
 
-**Linked installers: v0.7.0.** The 0.8 canvas-first Workbench is newer than these downloads until the new packages publish. These are the full desktop apps, including the Workbench, Design Studio, and USB support. No Python required. [SHA-256 checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.7.0/SHA256SUMS.txt)
+**Current installers: v0.8.0.** These are the full desktop apps, including the Workbench, Design Studio, and USB support. No Python required. [SHA-256 checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.8.0/SHA256SUMS.txt)
 
 The Mac and Windows installers aren't signed for public distribution. If your system blocks the app, use the online demo or the local browser option below rather than disabling security protections.
 
