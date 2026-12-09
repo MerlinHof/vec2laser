@@ -28,7 +28,7 @@ The Mac and Windows packages aren't signed for public distribution. If your syst
 - Built-in text stays editable. Assign individual letters without converting the text. Outline engraving follows the vectors; fill engraving scans the painted area. **Convert to outlines** is for editing nodes. The built-in outline fonts cover Latin characters; import outlined SVG for other scripts.
 - For simple SVG imports, **Separate selected SVG** makes elements independently assignable. **Separate path segments** creates individual strokes and leaves them skipped until you assign them.
 - In Workbench, drag empty space or hold Space and drag over artwork. Scroll to zoom, or use **Fit** to recenter. **Outline** draws a soft contour around the visible artwork.
-- Images can be engraved, not cut. Complex SVG filters, masks and clipping may need to be flattened in the source application.
+- Images support fill engraving and outline cutting. Cut follows the exterior silhouette on transparent images and the image edge on opaque images. Transparent holes are not cut; add them as separate paths. Complex SVG filters, masks and clipping may need to be flattened in the source application.
 
 </details>
 

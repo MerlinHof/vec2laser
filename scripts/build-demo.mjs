@@ -7,7 +7,7 @@ const out=join(root,'dist','demo');
 // Use an explicit allowlist to prevent desktop, backend, and transport code
 // from being published if an unrelated file is added to the checkout.
 const files=[
-  'studio/index.html','studio/app.mjs','studio/io.mjs','studio/job.mjs',
+  'studio/index.html','studio/app.mjs','studio/io.mjs','studio/job.mjs','studio/raster-outline.mjs',
   'studio/text-outline.mjs','studio/fonts/sans.mjs','studio/fonts/serif.mjs','studio/fonts/mono.mjs','studio/fonts/LICENSE-Liberation.txt',
   'studio/model.mjs','studio/design-vectors.mjs','studio/vector-editor.mjs','studio/vector.mjs',
   'studio/studio.css','studio/design-vectors.css','studio/design-vectors.mjs','studio/studio-illustration.svg',

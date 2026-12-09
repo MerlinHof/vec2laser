@@ -413,7 +413,6 @@ async function projectFrom(raw){
   async function visit(items){
     for(const node of items){
       if(++count>1200)throw new Error('This project has too many layers.');
-      if(node.type==='image'&&['cut','score'].includes(node.mode))node.mode='engrave';
       if(node.children)await visit(node.children);
       else if(node.type==='svg'||node.type==='image'){
         const key=node.type+' '+node.src;
@@ -862,7 +861,7 @@ function updateBenchControls(running){
   const leaves=selectedLeaves(),blocked=running||busy||(viewPlan&&!previewArtwork);
   for(const button of $('bench-categories').querySelectorAll('[data-category]')){
     const mode=button.dataset.category;
-    button.disabled=blocked||!leaves.length||['score','cut','mark'].includes(mode)&&leaves.some(({n})=>n.type==='image'||(n.type==='text'&&!textOutline(n)));
+    button.disabled=blocked||!leaves.length||['score','cut','mark'].includes(mode)&&leaves.some(({n})=>n.type==='text'&&!textOutline(n));
     button.setAttribute('aria-pressed',String(leaves.length>0&&leaves.every(({n})=>modeOf(n)===mode)));
   }
   for(const id of ['bench-groups','bench-elements','bench-split','bench-segments'])$(id).disabled=blocked;

@@ -1,3 +1,4 @@
+import {traceSilhouette} from './raster-outline.mjs';
 import {DEFAULT_OPERATION_ORDER,normalizeProject,multiply,nodeMatrix} from './model.mjs';
 import {sanitizeSVG,validateArtworkSource} from './io.mjs';
 import {parsePath,roundedRectPath} from './vector.mjs';
@@ -216,6 +217,21 @@ function box(points){
   return {minX,minY,maxX,maxY};
 }
 function decode(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Artwork could not be decoded.'));im.src=src;});}
+async function imageOutline(node,m,budget){
+  const img=await decode(await validateArtworkSource(node.src,'image'));
+  const ratio=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight));
+  const w=Math.max(1,Math.round(img.naturalWidth*ratio)),h=Math.max(1,Math.round(img.naturalHeight*ratio));
+  if(w*h>budget.remaining)throw Error('Image outline exceeds the raster limit.');
+  budget.remaining-=w*h;
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Image outline is unavailable.');
+  ctx.drawImage(img,0,0,w,h);
+  const rgba=ctx.getImageData(0,0,w,h).data,alpha=new Uint8Array(w*h);
+  for(let i=0;i<alpha.length;i++)alpha[i]=rgba[4*i+3];
+  const rings=traceSilhouette(alpha,w,h);
+  if(!rings.length)throw Error('Image has no visible outline.');
+  return rings.map(ring=>ring.map(q=>apply(m,p((q.x/w-.5)*node.w,(q.y/h-.5)*node.h))));
+}
 async function scan(node,m,spacing,power,bounds,append,budget){
   const stroke=node.appearance==='fill'&&node.type!=='line'?0:(node.strokeWidth??.7)/2;
   const x=node.w/2+stroke,y=node.h/2+stroke;
@@ -356,7 +372,7 @@ export async function planJob(source,option={}){
       }
       let curves;
       if(node.type==='svg')curves=vectorSVG(node,m);
-      else if(node.type==='image')throw Error('Photos must use Engrave mode.');
+      else if(node.type==='image')curves=await imageOutline(node,m,budget);
       else curves=primitives(node,m)?.map(line=>line.map(q=>apply(m,q)));
       if(!curves)throw Error('Unsupported vector layer.');
       for(const line of curves){
