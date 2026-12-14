@@ -8,9 +8,9 @@ Design artwork and prepare laser jobs in one desktop app for GRBL 1.1 USB contro
 
 | macOS | Windows | Linux |
 | :--- | :--- | :--- |
-| [Apple Silicon](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-mac-arm64.dmg) · [Intel](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-mac-x64.dmg) | [Windows x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-win-x64.exe) | [Debian / Ubuntu x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/Vec2Laser-Studio-0.12.3-linux-amd64.deb) |
+| [Apple Silicon](https://github.com/MerlinHof/vec2laser/releases/download/v0.13.5/Vec2Laser-Studio-0.13.5-mac-arm64.dmg) · [Intel](https://github.com/MerlinHof/vec2laser/releases/download/v0.13.5/Vec2Laser-Studio-0.13.5-mac-x64.dmg) | [Windows x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.13.5/Vec2Laser-Studio-0.13.5-win-x64.exe) | [Debian / Ubuntu x64](https://github.com/MerlinHof/vec2laser/releases/download/v0.13.5/Vec2Laser-Studio-0.13.5-linux-amd64.deb) |
 
-**Desktop downloads: v0.12.3.** [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.12.3/SHA256SUMS.txt)
+**Desktop downloads: v0.13.5.** [Checksums](https://github.com/MerlinHof/vec2laser/releases/download/v0.13.5/SHA256SUMS.txt)
 
 The Mac and Windows packages aren't signed for public distribution. If your system blocks installation, use the browser preview or the local browser option below rather than disabling security protections.
 
