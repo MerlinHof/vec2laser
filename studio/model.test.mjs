@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  blank, normalizeProject, makeStore, group, ungroup, duplicate, moveLayer, align,
+  blank, normalizeProject, makeStore, group, ungroup, duplicate, copyLayers, pasteLayers, moveLayer, align,
   bounds, selectionBounds, multiply, nodeMatrix
 } from './model.mjs';
 const shape=(id,x,y,w=20,h=10,angle=0)=>({id,type:'rect',x,y,w,h,angle});
@@ -134,4 +134,31 @@ test('inspector top-left position uses artboard origin through transformed group
   const b=artboardSelectionBounds(items,ids,m);
   assert.ok(Math.abs(b.left)<1e-9&&Math.abs(b.top)<1e-9);
   assert.ok(Math.abs(b.w-original.w)<1e-9&&Math.abs(b.h-original.h)<1e-9);
+});
+
+test('layer clipboard preserves paint order, issues fresh IDs, and leaves original geometry unchanged',()=>{
+  const doc=make([shape('back',20,30),shape('front',40,50)]);
+  const copies=copyLayers(doc.items,['front','back']);
+  assert.deepEqual(copies.map(n=>n.id),['back','front']);
+  doc.items[0].x=0;
+  let ids=pasteLayers(doc.items,copies,5,7);
+  assert.equal(new Set(doc.items.map(n=>n.id)).size,4);
+  assert.deepEqual(doc.items.slice(-2).map(n=>n.id),ids);
+  assert.deepEqual(doc.items.slice(-2).map(n=>[n.x,n.y]),[[25,37],[45,57]]);
+  pasteLayers(doc.items,copies);
+  assert.equal(new Set(doc.items.map(n=>n.id)).size,6);
+  assert.equal(copies[0].x,20);
+});
+
+test('pasting a masked group points to its new mask layer rather than the original',()=>{
+  const doc=make([shape('content',10,20),shape('mask',12,22)]);
+  const [id]=group(doc,['content','mask']);
+  const root=node(doc,id);
+  root.clipSource='mask';
+  const [cloneID]=pasteLayers(doc.items,copyLayers(doc.items,[id]));
+  const pasted=node(doc,cloneID);
+  assert.equal(root.clipSource,'mask');
+  assert.notEqual(pasted.clipSource,root.clipSource);
+  assert.equal(pasted.clipSource,pasted.children.find(n=>n.id!==root.clipSource&&n.id===pasted.clipSource).id);
+  assert.doesNotThrow(()=>normalizeProject(doc));
 });

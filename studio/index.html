@@ -13,7 +13,7 @@
 <body class="at-workbench">
   <aside id="editor-tools" class="sidebar" aria-label="Project and object controls">
     <div class="studio-panel-header">
-      <details id="export-menu"><summary>File</summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
+      <details id="export-menu"><summary>File</summary><div class="popup"><button data-action="new">New design</button><button data-action="open">Open project</button><button data-action="save">Save project</button><hr><button data-action="copy" title="Ctrl/⌘ C">Copy layers</button><button data-action="cut" title="Ctrl/⌘ X">Cut layers</button><button data-action="paste" title="Ctrl/⌘ V">Paste layers</button><hr><button data-action="svg">Download SVG</button><button data-action="png">Download PNG</button></div></details>
       <input id="project-name" aria-label="Project name" maxlength="120">
       <div class="undo-controls"><button data-action="undo" aria-label="Undo" title="Undo">↶</button><button data-action="redo" aria-label="Redo" title="Redo">↷</button></div>
       <button id="tools-close" class="studio-icon" aria-label="Close design tools">×</button>
@@ -98,7 +98,7 @@
         <button id="pen-finish" type="button" hidden>Finish path</button>
         <button id="pen-cancel" type="button" aria-label="Exit vector tool">Done</button>
       </div>
-      <div class="view-tools" aria-label="Canvas controls"><button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button><button data-action="out" aria-label="Zoom out">−</button><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit">Fit</button></div>
+      <div class="view-tools" aria-label="Canvas controls"><button id="tools-toggle" aria-expanded="false" aria-controls="editor-tools">Design tools</button><button data-action="out" aria-label="Zoom out">−</button><button data-action="in" aria-label="Zoom in">＋</button><button data-action="fit" title="Fit artboard">Fit</button><button data-action="fit-selection" title="Fit selection (F)">Selection</button></div>
     </section>
 
   </main>

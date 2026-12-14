@@ -354,19 +354,38 @@ export function ungroup(doc,ids){
   });
   return selected;
 }
+function freshLayer(node){
+  const copy=clone(node);
+  function renew(layer){
+    layer.id=uid();
+    if(layer.children){
+      const shape=layer.children.find(child=>child.id===layer.clipSource);
+      layer.children.forEach(renew);
+      if(shape)layer.clipSource=shape.id;
+    }
+  }
+  renew(copy);
+  return copy;
+}
+
+// A document clipboard is intentionally local to the current app instance.
+export function copyLayers(items,ids){
+  const selected=idSet(ids);
+  return items.filter(node=>selected.has(node.id)).map(clone);
+}
+
+export function pasteLayers(items,copies,dx=0,dy=0){
+  const nodes=copies.map(freshLayer);
+  for(const node of nodes){node.x+=dx;node.y+=dy;}
+  items.push(...nodes);
+  return nodes.map(node=>node.id);
+}
+
 export function duplicate(doc,ids,dx=5,dy=5){
   const set=idSet(ids),duplicated=[];
-  const renew=node=>{
-    node.id=uid();
-    if(node.children){
-      const shape=node.children.find(child=>child.id===node.clipSource);
-      node.children.forEach(renew);
-      if(shape)node.clipSource=shape.id;
-    }
-  };
   doc.items=doc.items.flatMap(node=>{
     if(!set.has(node.id))return[node];
-    const copy=clone(node);renew(copy);copy.x+=dx;copy.y+=dy;
+    const copy=freshLayer(node);copy.x+=dx;copy.y+=dy;
     duplicated.push(copy.id);
     return[node,copy];
   });
